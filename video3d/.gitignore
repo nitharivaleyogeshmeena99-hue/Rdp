@@ -1,0 +1,4 @@
+node_modules/
+.venv/
+projects/*/out/frames/
+*.mp4

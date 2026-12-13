@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>video3d engine</title>
+<style>
+  @font-face {
+    font-family: "Noto Sans Devanagari";
+    src: url("/assets/fonts/NotoSansDevanagari-Regular.ttf") format("truetype");
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "Noto Sans Devanagari";
+    src: url("/assets/fonts/NotoSansDevanagari-Bold.ttf") format("truetype");
+    font-weight: 700;
+  }
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+  #caption {
+    position: fixed; left: 0; right: 0; bottom: 6%;
+    text-align: center; pointer-events: none;
+    font-family: "Noto Sans Devanagari", sans-serif;
+    color: #fff; opacity: 0;
+    text-shadow: 0 2px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9);
+  }
+  #caption .main { font-size: 34px; font-weight: 700; letter-spacing: .02em; line-height: 1.35; }
+  #caption .sub  { font-size: 20px; font-weight: 400; opacity: .92; line-height: 1.4; }
+  #date {
+    position: fixed; top: 5%; right: 5%; pointer-events: none;
+    font-family: "Noto Sans Devanagari", sans-serif;
+    font-size: 22px; font-weight: 700; color: #fff; opacity: 0;
+    text-shadow: 0 2px 12px rgba(0,0,0,.85);
+  }
+</style>
+</head>
+<body>
+<script type="importmap">
+{ "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+} }
+</script>
+<div id="app"></div>
+<div id="date"></div>
+<div id="caption"><div class="main"></div><div class="sub"></div></div>
+<script>
+  // Load the project's shot list before the engine.
+  const q = new URLSearchParams(location.search);
+  const project = q.get("project") || "smoke001";
+  document.write('<scr' + 'ipt src="/projects/' + project + '/shots.js"><\/scr' + 'ipt>');
+</script>
+<script type="module" src="/engine/main.js"></script>
+</body>
+</html>
