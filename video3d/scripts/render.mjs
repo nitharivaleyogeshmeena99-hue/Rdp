@@ -13,7 +13,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = {};
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
-  if (a.startsWith("--")) args[a.slice(2)] = process.argv[++i];
+  if (a.startsWith("--")) {
+    const nxt = process.argv[i + 1];
+    if (nxt !== undefined && !nxt.startsWith("--")) args[a.slice(2)] = process.argv[++i];
+    else args[a.slice(2)] = "true";
+  }
 }
 const project = args.project || "smoke001";
 const seconds = parseFloat(args.seconds || "1");
@@ -48,7 +52,9 @@ await page.waitForFunction(() => window.__ready === true, null, { timeout: 90000
 console.log(`engine ready ${W}x${H}@${fps}`);
 
 const total = Math.round(seconds * fps);
-for (let f = 0; f < total; f++) {
+const fromF = parseInt(args.from || "0", 10);
+const toF = parseInt(args.to || String(total), 10);
+for (let f = fromF; f < Math.min(toF, total); f++) {
   const file = path.join(framesDir, `f_${String(f).padStart(5, "0")}.png`);
   if (fs.existsSync(file) && fs.statSync(file).size > 1000) continue; // resume
   await page.evaluate((t) => window.renderAt(t), f / fps);
@@ -58,6 +64,7 @@ for (let f = 0; f < total; f++) {
 await browser.close();
 server.close();
 
+if (args.noencode) { console.log(`CHUNK DONE frames ${fromF}..${Math.min(toF, total) - 1}`); process.exit(0); }
 const outPath = path.join(projDir, "out", outName);
 const ffArgs = ["-y", "-framerate", String(fps), "-i", path.join(framesDir, "f_%05d.png")];
 if (args.vo) ffArgs.push("-i", path.resolve(args.vo));
