@@ -58,7 +58,8 @@ for (let f = fromF; f < Math.min(toF, total); f++) {
   const file = path.join(framesDir, `f_${String(f).padStart(5, "0")}.png`);
   if (fs.existsSync(file) && fs.statSync(file).size > 1000) continue; // resume
   await page.evaluate((t) => window.renderAt(t), f / fps);
-  await page.screenshot({ path: file });
+  if (args.jpeg) await page.screenshot({ path: file, type: "jpeg", quality: 95 });
+  else await page.screenshot({ path: file });
   if (f % 30 === 0) console.log(`frame ${f}/${total}`);
 }
 await browser.close();
