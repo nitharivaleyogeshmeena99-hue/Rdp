@@ -140,6 +140,10 @@ SECTIONS = [
 ]
 
 TIME_RE = re.compile(r"(\d{1,2})\s*बजकर\s*(\d{1,2})\s*मिनट")
+# User preference (14 Dec): captions only where truly important.
+TEXT_WHITELIST = {0, 3, 34, 40, 43, 47, 83, 86, 89, 94, 98, 117, 122, 124, 125}
+DATE_WHITELIST = {0, 3, 61, 80, 86}
+DATE_OVERRIDE = {0: "28 जनवरी 2026 · सुबह 8:10", 3: "सुबह 8:46", 80: "सुबह 8:45–8:46", 86: "सुबह 8:46"}
 LABELS = {
     0: "मुंबई — सुबह 8:10",
 }
@@ -166,13 +170,15 @@ def main():
         i = s["i"]
         st, act, sky, fogD, fogC, fogL, cam, focus, dist, label = by_idx[i]
         date = None
-        m = TIME_RE.search(s["text"])
-        if m and i not in (34,):
-            date = f"सुबह {m.group(1)}:{int(m.group(2)):02d}"
-        if i == 0:
-            date = "28 जनवरी 2026 · सुबह 8:10"
-        if i == 3:
-            date = "सुबह 8:46"
+        if i in DATE_WHITELIST:
+            if i in DATE_OVERRIDE:
+                date = DATE_OVERRIDE[i]
+            else:
+                m = TIME_RE.search(s["text"])
+                if m:
+                    date = f"सुबह {m.group(1)}:{int(m.group(2)):02d}"
+        if i not in TEXT_WHITELIST:
+            label = None
         parts = [f'id: {i + 1}', f't0: {s["start"]}', f't1: {s["end"]}',
                  f'set: "{st}"', f'cam: "{cam}"', f'focus: [{focus[0]}, {focus[1]}, {focus[2]}]', f'dist: {dist}']
         if act != "none":
