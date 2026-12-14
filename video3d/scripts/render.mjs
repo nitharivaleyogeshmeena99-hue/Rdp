@@ -47,7 +47,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 page.on("console", (m) => { if (m.type() === "error") console.error("[page]", m.text()); });
 page.on("pageerror", (e) => console.error("[pageerror]", e.message));
-await page.goto(`http://127.0.0.1:${port}/engine/index.html?project=${project}&w=${W}&h=${H}&fps=${fps}`);
+await page.goto(`http://127.0.0.1:${port}/engine/index.html?project=${project}&w=${W}&h=${H}&fps=${fps}${args.fast ? "&fast=1" : ""}`);
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 90000 });
 console.log(`engine ready ${W}x${H}@${fps}`);
 

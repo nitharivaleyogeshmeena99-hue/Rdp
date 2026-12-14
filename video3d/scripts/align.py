@@ -1,41 +1,40 @@
 #!/usr/bin/env python3
-"""Align voice-over to script -> sync.json [{i,text,start,end}] (sentence level).
+"""Align voice-over to script -> sync.json {duration, approx, sentences:[{i,text,start,end}]}.
 
-Primary: local faster-whisper (small, CPU/int8) word timestamps matched against
-script sentences. Fallback: ffmpeg silence detection + proportional split
-(labelled approximate). No paid APIs.
+Method: local faster-whisper (small, int8, CPU) word timestamps, then greedy
+token matching of script words against VO words (lookahead window). Falls back
+to word-index proportional mapping if matching looks broken. No paid APIs.
 
-Usage: .venv/bin/python scripts/align.py --script projects/<p>/script.txt --vo vo.mp3 --out projects/<p>/sync.json
+Usage: .venv/bin/python scripts/align.py --script projects/<p>/script.txt --vo vo.wav --out projects/<p>/sync.json
 """
-import argparse, json, re, subprocess, sys
+import argparse, json, re, subprocess, sys, unicodedata
 
 def split_sentences(text):
     text = re.sub(r"\s+", " ", text).strip()
-    parts = re.split(r"(?<=[।.!?])\s+", text)
-    return [p.strip() for p in parts if p.strip()]
+    return [p.strip() for p in re.split(r"(?<=[।.!?])\s+", text) if p.strip()]
 
 def duration(path):
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                           "-of", "json", path], capture_output=True, text=True)
     return float(json.loads(out.stdout)["format"]["duration"])
 
+def norm_token(tok):
+    tok = unicodedata.normalize("NFC", tok.lower())
+    tok = re.sub(r"[^\w]", "", tok, flags=re.UNICODE)
+    tok = tok.replace("\u200c", "").replace("\u200d", "")
+    return tok
+
 def whisper_words(path):
     from faster_whisper import WhisperModel
     model = WhisperModel("small", device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(path, word_timestamps=True)
+    segments, _ = model.transcribe(path, word_timestamps=True, language="hi", vad_filter=False)
     words = []
     for seg in segments:
         for w in (seg.words or []):
-            words.append((w.word.strip(), w.start, w.end))
+            t = w.word.strip()
+            if t:
+                words.append((t, w.start, w.end))
     return words
-
-def silence_bounds(path):
-    out = subprocess.run(["ffmpeg", "-i", path, "-af", "silencedetect=noise=-35dB:d=0.35",
-                          "-f", "null", "-"], capture_output=True, text=True)
-    bounds = [0.0]
-    for m in re.finditer(r"silence_end: ([\d.]+)", out.stderr):
-        bounds.append(float(m.group(1)))
-    return bounds
 
 def main():
     ap = argparse.ArgumentParser()
@@ -46,42 +45,87 @@ def main():
 
     sentences = split_sentences(open(a.script, encoding="utf-8").read())
     dur = duration(a.vo)
-    sync, approx = [], False
+    sent_words = [[norm_token(w) for w in re.findall(r"\S+", s)] for s in sentences]
+    sent_words = [[w for w in sw if w] for sw in sent_words]
+
+    sync = None
+    approx = False
     try:
         words = whisper_words(a.vo)
-        # Walk script words against VO words to find each sentence's span.
-        norm = lambda s: re.sub(r"[^\w\s]", "", s.lower()).split()
-        vo_norm = [norm(w)[0] if norm(w) else "" for w, _, _ in words]
-        idx = 0
+        vo_norm = [norm_token(w) for w, _, _ in words]
+        print(f"whisper words: {len(words)}, script words: {sum(len(s) for s in sent_words)}", file=sys.stderr)
+        # Fuzzy greedy match (small-model Hindi ASR makes phonetic errors):
+        # walk script words, take the most similar VO token in a lookahead window.
+        import difflib
+        starts = []
+        j = 0
+        matched = 0
+        total = sum(len(s) for s in sent_words)
+        for si, sw in enumerate(sent_words):
+            starts.append(words[min(j, len(words) - 1)][1] if words else 0.0)
+            for tok in sw:
+                best_k, best_r = None, 0.58
+                for k in range(j, min(len(vo_norm), j + 12)):
+                    cand = vo_norm[k]
+                    if not cand:
+                        continue
+                    if cand == tok:
+                        best_k, best_r = k, 1.0
+                        break
+                    r = difflib.SequenceMatcher(None, tok, cand).quick_ratio()
+                    if r >= best_r:
+                        r = difflib.SequenceMatcher(None, tok, cand).ratio()
+                        if r >= best_r:
+                            best_k, best_r = k, r
+                if best_k is not None:
+                    j = best_k + 1
+                    matched += 1
+                else:
+                    j = min(len(vo_norm), j + 1)
+            if si == 0:
+                starts[0] = words[0][1] if words else 0.0
+        ratio = matched / max(1, total)
+        print(f"fuzzy token match ratio: {ratio:.3f}", file=sys.stderr)
+        if ratio < 0.35 or len(words) < 100:
+            # Fall back to whisper word-index proportional mapping (uses real pacing/pauses).
+            print("fuzzy match weak; word-index proportional mapping", file=sys.stderr)
+            approx = True
+            cum = [0]
+            for sw in sent_words:
+                cum.append(cum[-1] + len(sw))
+            total_w = max(1, cum[-1])
+            sync = []
+            for i, sent in enumerate(sentences):
+                wi = int(round(cum[i] / total_w * (len(words) - 1)))
+                wj = int(round(cum[i + 1] / total_w * (len(words) - 1)))
+                start = words[wi][1] if words else 0.0
+                end = words[wj][1] if i + 1 < len(sentences) else dur
+                if end <= start:
+                    end = min(dur, start + 0.5)
+                sync.append({"i": i, "text": sent, "start": round(float(start), 3), "end": round(float(end), 3)})
+            result = {"duration": dur, "approx": True, "method": "whisper-word-proportional", "sentences": sync}
+            json.dump(result, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            print(f"wrote {a.out}: {len(sync)} sentences (word-proportional), approx=True")
+            return
+        sync = []
         for i, sent in enumerate(sentences):
-            sw = norm(sent)
-            start = words[min(idx, len(words) - 1)][1] if words else 0.0
-            j = idx
-            while j < len(words) and j - idx < max(1, len(sw)):
-                j += 1
-            end = words[min(j, len(words)) - 1][2] if words and j > idx else start
-            if i == len(sentences) - 1:
-                end = dur
-            sync.append({"i": i, "text": sent, "start": round(start, 3), "end": round(end, 3)})
-            idx = j
-        if not words:
-            raise RuntimeError("no words transcribed")
-    except Exception as e:  # approximate fallback, clearly flagged
-        print(f"whisper unavailable ({e}); using silence/proportional fallback", file=sys.stderr)
+            start = starts[i]
+            end = starts[i + 1] if i + 1 < len(sentences) else dur
+            if end <= start:
+                end = min(dur, start + 0.5)
+            sync.append({"i": i, "text": sent, "start": round(float(start), 3), "end": round(float(end), 3)})
+    except Exception as e:
+        print(f"whisper/match failed ({e}); proportional fallback", file=sys.stderr)
         approx = True
-        bounds = silence_bounds(a.vo)
         total_chars = max(1, sum(len(s) for s in sentences))
         t = 0.0
+        sync = []
         for i, sent in enumerate(sentences):
             span = dur * len(sent) / total_chars
-            # snap start near a silence bound when close
-            cand = min(bounds, key=lambda b: abs(b - t)) if bounds else t
-            if abs(cand - t) < 0.8:
-                t = cand
             sync.append({"i": i, "text": sent, "start": round(t, 3), "end": round(min(dur, t + span), 3)})
             t += span
 
-    result = {"duration": dur, "approx": approx, "sentences": sync}
+    result = {"duration": dur, "approx": approx, "method": "whisper-fuzzy" if not approx else "char-proportional", "sentences": sync}
     json.dump(result, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     print(f"wrote {a.out}: {len(sync)} sentences, dur={dur:.2f}s, approx={approx}")
 

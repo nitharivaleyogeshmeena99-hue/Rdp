@@ -5,6 +5,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { createAviation, makeDaySky } from "./aviation.js";
 
 // ---------------------------------------------------------------------------
 // Deterministic helpers (seeded; no wall-clock, no Math.random)
@@ -30,6 +31,7 @@ const q = new URLSearchParams(location.search);
 const W = parseInt(q.get("w") || "1280", 10);
 const H = parseInt(q.get("h") || "720", 10);
 const FPS = parseInt(q.get("fps") || "24", 10);
+const FAST = q.get("fast") === "1"; // long-render mode: single-pass render, no composer/bloom
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
 renderer.setSize(W, H);
@@ -107,14 +109,16 @@ function skyTexture() {
     g.globalAlpha = 1;
   });
 }
+const duskSky = skyTexture();
 {
-  const sky = skyTexture();
+  const sky = duskSky;
   sky.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(sky).texture;
   scene.background = sky;
   scene.environmentIntensity = 0.85;
 }
+const SKIES = { dusk: duskSky, day: makeDaySky(), dark: new THREE.Color(0x0a0f18), diagram: new THREE.Color(0x0b1220) };
 
 // --- Building facade: wall + spandrel + framed windows; aligned emissive ---
 function facadeTextures(seed, base, litRatio) {
@@ -309,7 +313,8 @@ sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 scene.add(sun); scene.add(sun.target);
 sun.target.position.set(0, 0, -6);
 
-scene.add(new THREE.HemisphereLight(0x93a7d4, 0x4a3826, 0.95));
+const hemiFill = new THREE.HemisphereLight(0x93a7d4, 0x4a3826, 0.95);
+scene.add(hemiFill);
 const eastFill = new THREE.DirectionalLight(0xa8bedd, 0.8);
 eastFill.position.set(35, 14, 28);
 scene.add(eastFill);
@@ -714,7 +719,18 @@ function buildCity() {
 }
 
 const sets = { city: buildCity() };
+const aviation = createAviation();
+Object.assign(sets, aviation.sets);
 for (const k in sets) scene.add(sets[k]);
+scene.add(aviation.jet);
+const FOG_DEFAULTS = {
+  city: [0.0052, 0x9a7f8c], mumbai: [0.0022, 0xcbb59d], sky: [0.0012, 0xc3cfdd],
+  baramati: [0.0075, 0xcbb59d], ils: [0.0012, 0x0b1220], lab: [0.0012, 0x0a0f18], cheese: [0.0012, 0x0a0f18],
+};
+function renderFrame() {
+  if (FAST) renderer.render(scene, camera);
+  else composer.render();
+}
 
 // ---------------------------------------------------------------------------
 // Post: restrained bloom -> OutputPass (ACES) -> subtle grain + vignette
@@ -771,7 +787,7 @@ function camPose(move, u, focus, dist, t) {
       break;
     case "slow-orbit":
       { const a = 0.30 + 0.48 * e;
-        pos = new THREE.Vector3(f.x + Math.sin(a) * dist, lerp(dist * 0.30, dist * 0.52, e), f.z + Math.cos(a) * dist); }
+        pos = new THREE.Vector3(f.x + Math.sin(a) * dist, f.y + lerp(dist * 0.16, dist * 0.40, e), f.z + Math.cos(a) * dist); }
       break;
     case "portrait-push":
       pos = new THREE.Vector3(f.x + dist * 0.18, f.y + 0.4, f.z + lerp(dist * 0.62, dist * 0.34, e));
@@ -796,7 +812,7 @@ const capSub = capEl.querySelector(".sub");
 const dateEl = document.getElementById("date");
 
 function renderAt(t) {
-  if (!SHOTS.length) { composer.render(); return; }
+  if (!SHOTS.length) { renderFrame(); return; }
   let shot = SHOTS[SHOTS.length - 1];
   for (const s of SHOTS) { if (t >= s.t0 && t < s.t1) { shot = s; break; } }
   const dur = Math.max(0.0001, shot.t1 - shot.t0);
@@ -804,6 +820,20 @@ function renderAt(t) {
 
   for (const k in sets) sets[k].visible = (k === shot.set);
   for (const fn of tickers) fn(t);
+
+  // aviation set animation + jet visibility + per-shot sky/fog/lighting mood
+  if (shot.set && aviation.sets[shot.set]) aviation.animate(shot, u, t);
+  aviation.jet.visible = !!shot.jet;
+  const darkStage = shot.sky === "dark" || shot.sky === "diagram" || shot.set === "lab" || shot.set === "ils" || shot.set === "cheese";
+  sun.intensity = darkStage ? 0.32 : 3.4;
+  hemiFill.intensity = darkStage ? 0.58 : 0.95;
+  eastFill.intensity = darkStage ? 0.22 : 0.8;
+  const skyName = shot.sky || (darkStage ? "dark" : (shot.set === "mumbai" || shot.set === "sky") ? "day" : "dusk");
+  const bg = SKIES[skyName];
+  if (bg && scene.background !== bg) scene.background = bg;
+  const fogDef = FOG_DEFAULTS[shot.set] || FOG_DEFAULTS.city;
+  scene.fog.density = shot.fogD !== undefined ? shot.fogD : fogDef[0];
+  scene.fog.color.setHex(shot.fogC !== undefined ? shot.fogC : fogDef[1]);
 
   const { pos, tgt } = camPose(shot.cam || "crane-down", u, shot.focus || [0, 2, 0], shot.dist || 24, t);
   camera.position.copy(pos);
@@ -821,7 +851,7 @@ function renderAt(t) {
   } else dateEl.style.opacity = "0";
 
   grainPass.uniforms.uFrame.value = Math.floor(t * FPS);
-  composer.render();
+  renderFrame();
 }
 window.renderAt = renderAt;
 
