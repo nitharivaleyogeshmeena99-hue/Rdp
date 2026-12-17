@@ -35,7 +35,14 @@ def norm(w):
     return w.strip("'")
 
 
+DEV_CONS = re.compile(r"[\u0915-\u0939\u0958-\u095F]")   # Devanagari consonants
+DEV_VOWEL = re.compile(r"[\u0905-\u0914\u090D\u090E\u0912\u0913]")  # independent vowels
+
+
 def syllables(w):
+    if re.search(r"[\u0900-\u097F]", w):                    # Devanagari (Hindi): one vowel per
+        n = len(DEV_VOWEL.findall(w)) + len(DEV_CONS.findall(w)) - len(re.findall("\u094D", w))
+        return max(1, n)                                    # consonant, minus halant-joined clusters
     w = norm(w)
     if not w: return 0.5
     if w.isdigit(): return max(1, len(w) * 1.5)
