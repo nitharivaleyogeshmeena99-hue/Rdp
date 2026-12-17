@@ -23,18 +23,16 @@
 <body>
 <canvas id="out"></canvas>
 <canvas id="gl"></canvas>
-<div id="ui"><button id="play">▶</button><input id="scrub" type="range" min="0" max="3000" value="0"><span id="tc">0.00 s</span></div>
+<div id="ui"><button id="play">▶</button><input id="scrub" type="range" min="0" max="3850" value="0"><span id="tc">0.00 s</span></div>
 <script type="module">
 /* =====================================================================================
-   STARTER for a realistic 3D explainer. Everything the engine needs is here; replace the
-   parts marked  >>> REPLACE  with the video's own world. Sections:
-     CONFIG + helpers | VOICE (words -> lines -> times) | RENDERER | TEXTURES | MATERIALS
-     ROOM SET (sunlit room + window) | HERO (placeholder object) | INSIDE SET (macro world)
-     LIGHTS + FX | SHOTS | POST (air -> DOF -> bloom -> grade) | UPDATE | CAPTIONS + TAGS
-     INIT (env capture, SFX, music, __info/__frame/__ready)
-   URL params: ?t=4.2 (preview time)  &scale=0.5  &cam=x,y,z,lx,ly,lz[,fov]  &mb=0  &exp=1.2
-               &aspect=9:16 (vertical)  &dur=30 (force length)
-   ===================================================================================== */
+   MAHAVIR COAL MINE RESCUE 1989 — Realistic 3D Explainer
+   Sections: CONFIG+helpers | VOICE | RENDERER | TEXTURES | MATERIALS
+   SURFACE SET (drill site, night) | MINE SET (330ft deep, flooded gallery)
+   HERO (drill rig, borehole, capsule) | INSIDE SET (capsule interior, water rise)
+   LIGHTS+FX | SHOTS | POST (air->DOF->bloom->grade) | UPDATE | CAPTIONS+TAGS
+   INIT (env capture, SFX, music, __info/__frame/__ready)
+===================================================================================== */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -43,9 +41,9 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* =====================================================================================
    CONFIG + helpers
-   ===================================================================================== */
+===================================================================================== */
 const Q = new URLSearchParams(location.search);
-const CFG = { fps: 30, duration: 0 /* set from the voice below */, width: 1920, height: 1080, voiceOffset: 0.4 };
+const CFG = { fps: 30, duration: 0, width: 1920, height: 1080, voiceOffset: 0.4 };
 if (Q.get('aspect') === '9:16') { CFG.width = 1080; CFG.height = 1920; }
 const VERTICAL = CFG.height > CFG.width;
 const RENDER = Q.has('render'); if (RENDER) document.body.classList.add('render');
@@ -63,7 +61,6 @@ function fbm(x, y, o = 4) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i+
 const hash1 = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function tex(c, srgb = true, rep = false) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
-// monotone curve through (x, y) keys: use it for anything that must speed up / slow down on cue (wave fronts, counters, phases)
 function pchip(xs, ys) { const n = xs.length, h = [], d = [], m = new Array(n);
   for (let i = 0; i < n - 1; i++) { h[i] = xs[i + 1] - xs[i]; d[i] = (ys[i + 1] - ys[i]) / h[i]; }
   m[0] = d[0]; m[n - 1] = d[n - 2];
@@ -73,42 +70,42 @@ function pchip(xs, ys) { const n = xs.length, h = [], d = [], m = new Array(n);
     return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h[i] * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h[i] * m[i + 1]; }; }
 
 /* =====================================================================================
-   VOICE: build/words.json -> caption lines + word times. Everything below is timed from it,
-   so a new recording re-times the whole video. WT(line, word) = when that word is said.
-   ===================================================================================== */
+   VOICE: build/words.json -> caption lines + word times
+===================================================================================== */
 let LINES = [], SEQ = [], HAVE_VOICE = false;
 try { const r = await fetch('build/words.json'); if (r.ok) { const d = await r.json(); LINES = d.lines.map(l => l.split(/\s+/).map(w => w.replace(/’/g, "'"))); let wi = 0;
   LINES.forEach((ln, li) => ln.forEach((w, k) => { const s = d.words[wi++]; if (s) SEQ.push({ li, k, t0: s.t0 + CFG.voiceOffset, t1: s.t1 + CFG.voiceOffset }); })); HAVE_VOICE = SEQ.length > 0; } } catch (e) { console.log('no words yet', e); }
-if (!HAVE_VOICE) {   // no voice yet: placeholder lines so the scene previews
-  LINES = ['Placeholder hook line goes here.', 'Line two shows the hero object.', 'Line three goes inside it.', 'Line four explains the trick.', 'The last line lands the payoff.'].map(l => l.split(' '));
+if (!HAVE_VOICE) {
+  LINES = ['तेरह नवंबर उन्नीस सौ नवासी', 'बंगाल की महावीर कोयला खदान', 'अचानक दीवार टूटी', 'तीन सौ तीस फीट नीचे', 'पैंसठ मजदूर फंस गए', 'मुख्य लिफ्ट डूब चुकी थी', 'पानी तेजी से बढ़ रहा था', 'आखिर बिना लिफ्ट के', 'पैंसठ लोगों को जिंदा कैसे निकाला गया', 'तब इंजीनियर जसवंत सिंह गिल', 'ने एक अनोखा प्लान बनाया', 'ऊपर से चट्टान खोदकर', 'बाईस इंच चौड़ा बोरहोल', 'नीचे उतारा गया', 'पर इतनी तंग जगह में', 'सिर्फ रस्सी से खींचना', 'नामुमकिन था', 'इसलिए सात फीट लंबा', 'एक स्टील कैप्सूल', 'रातोंरात तैयार किया गया', 'सोलह नवंबर की रात ढाई बजे', 'गिल ने खुद नीचे जाने की ठानी', 'धंसती चट्टानों के बीच', 'उन्होंने अंधेरे में', 'घबराए मजदूरों को संभाला', 'छह घंटे के ऑपरेशन में', 'एक एक कर सभी', 'पैंसठ मजदूर ऊपर आए', 'इंजीनियर जसवंत सिंह गिल', 'सबसे आखिर में निकले', 'और सभी सुरक्षित बचे'].map(l => l.split(' '));
   let t = CFG.voiceOffset; LINES.forEach((ln, li) => { ln.forEach((w, k) => { SEQ.push({ li, k, t0: t, t1: t + 0.3 }); t += 0.36; }); t += 0.45; });
 }
 CFG.duration = parseFloat(Q.get('dur') || '0') || Math.ceil((SEQ.at(-1).t1 + 1.2) * 2) / 2;
 const FRAMES = Math.round(CFG.duration * CFG.fps);
 const NL = LINES.length;
-const WT = (li, k = 0, fb = 0) => { const s = SEQ.find(s => s.li === li && s.k === k); return s ? s.t0 : fb; };   // word start
-const WE = (li, k, fb = 0) => { const s = SEQ.find(s => s.li === li && s.k === k); return s ? s.t1 : fb; };       // word end
-const LS = li => WT(li, 0, CFG.duration);                                                                          // line start
-const LE = li => { const s = SEQ.filter(s => s.li === li).at(-1); return s ? s.t1 : CFG.duration; };               // line end
-// find a word by text: WF('magnetron') -> [line, word] of its first occurrence (case/punctuation ignored)
+const WT = (li, k = 0, fb = 0) => { const s = SEQ.find(s => s.li === li && s.k === k); return s ? s.t0 : fb; };
+const WE = (li, k, fb = 0) => { const s = SEQ.find(s => s.li === li && s.k === k); return s ? s.t1 : fb; };
+const LS = li => WT(li, 0, CFG.duration);
+const LE = li => { const s = SEQ.filter(s => s.li === li).at(-1); return s ? s.t1 : CFG.duration; };
 const WF = (text, from = [0, 0]) => { const n = s => s.toLowerCase().replace(/[^a-z0-9']/g, ''); const s = SEQ.find(s => (s.li > from[0] || (s.li === from[0] && s.k >= from[1])) && n(LINES[s.li][s.k]) === n(text)); return s ? [s.li, s.k] : null; };
 
 /* =====================================================================================
    RENDERER + SCENE
-   ===================================================================================== */
+===================================================================================== */
 const glc = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1); renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;   // re-rendered on each cut
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(36, CFG.width / CFG.height, 0.02, 16);
-const room = new THREE.Group(); scene.add(room);          // set 1: the real-world place
-const inside = new THREE.Group(); scene.add(inside);      // set 2: the inside / macro view, parked far away
-const INSIDE = V3(0, -30, 0);
+const camera = new THREE.PerspectiveCamera(36, CFG.width / CFG.height, 0.005, 200);
+const surface = new THREE.Group(); scene.add(surface);          // surface world (drill site)
+const mine = new THREE.Group(); scene.add(mine);                // mine world (330ft down)
+const capsule = new THREE.Group(); scene.add(capsule);          // capsule interior (macro)
+const MINE_Y = -100.6;   // 330 ft ≈ 100.6 m below surface
+const CAPSULE_Y = -30;   // capsule interior parked far away
 
 /* =====================================================================================
-   PROCEDURAL TEXTURES (colour + roughness + bump from the same pattern = believable surfaces)
-   ===================================================================================== */
+   PROCEDURAL TEXTURES
+===================================================================================== */
 function woodTex(o) {
   const S = o.S, T = o.tile, r = rng(o.seed || 1), cols = o.plankW ? Math.round(T / o.plankW) : 1, pw = T / cols;
   const off = Array.from({ length: cols }, () => r() * (o.plankL || T));
@@ -129,7 +126,6 @@ function woodTex(o) {
   cx.putImageData(ci, 0, 0); rx.putImageData(ri, 0, 0); bx.putImageData(bi, 0, 0);
   return { map: tex(C, true, true), rough: tex(Rg, false, true), bump: tex(B, false, true) };
 }
-// fn(x, y, i, j) -> [r, g, b, roughness 0-1, bump 0-1] for any noise-based surface (stone, plaster, metal, food...)
 function noiseTex(S, T, fn) {
   const C = canvas(S, S), cx = C.getContext('2d'), ci = cx.createImageData(S, S), Rg = canvas(S, S), rx = Rg.getContext('2d'), ri = rx.createImageData(S, S), B = canvas(S, S), bx = B.getContext('2d'), bi = bx.createImageData(S, S);
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const [r, g, b, ro, bu] = fn(i / S * T, j / S * T, i, j); const k = (j * S + i) * 4;
@@ -139,192 +135,689 @@ function noiseTex(S, T, fn) {
   return { map: tex(C, true, true), rough: tex(Rg, false, true), bump: tex(B, false, true) };
 }
 const rep = (t, u, v = u) => { const c = t.clone(); c.repeat.set(u, v); c.needsUpdate = true; return c; };
-const T_FLOOR = woodTex({ S: 1024, tile: 2.4, plankW: 0.2, plankL: 1.2, base: [196, 158, 116], vari: 0.2, hueVar: 0.1, gx: 26, gy: 1.6, ringK: 210, wob: 9, ringD: 0.2, rough: 0.5, seed: 4 });
-const T_OAK = woodTex({ S: 1024, tile: 1.2, plankW: 0.15, plankL: 0, base: [176, 128, 84], vari: 0.12, hueVar: 0.08, gx: 22, gy: 1.4, ringK: 190, wob: 10, ringD: 0.25, rough: 0.45, seed: 21 });
-const T_PLASTER = noiseTex(512, 2.0, (x, y) => { const n = fbm(x * 3, y * 3, 3), m = vnoise(x * 50, y * 50); const v = 1 + 0.035 * (n - 0.5) + 0.03 * (m - 0.5); return [240 * v, 236 * v, 228 * v, 0.88 + 0.08 * m, 0.5 + 0.3 * (m - 0.5) + 0.25 * (n - 0.5)]; });
-const T_GLAZE = noiseTex(256, 0.3, (x, y, i, j) => { const m = vnoise(x * 200, y * 60), sp = hash1(i * 3.1 + j * 77.7) < 0.02 ? 0.05 : 0; const v = 1 - sp + 0.05 * (m - 0.5); return [78 * v, 112 * v, 128 * v, 0.2 + 0.08 * m, 0.5 + 0.2 * m]; });
-// the view through the window: sky, sun glow, soft tree lines (it is seen out of focus, so a painted canvas is enough)
-const T_OUT = (() => { const W = 2048, H = 1228; const c = canvas(W, H), x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8fb6e2'); g.addColorStop(0.45, '#d6e2ea'); g.addColorStop(0.62, '#f6e2c0'); g.addColorStop(1, '#d8c39a'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const sun = [0.42 * W, 0.3 * H]; const rg = x.createRadialGradient(sun[0], sun[1], 0, sun[0], sun[1], 560); rg.addColorStop(0, 'rgba(255,250,232,1)'); rg.addColorStop(0.12, 'rgba(255,242,205,0.85)'); rg.addColorStop(1, 'rgba(255,230,180,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H);
-  x.filter = 'blur(14px)';
-  const tree = (base, col, amp, f, seed) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, H); for (let u = 0; u <= W; u += 6) { const n = fbm(u * f + seed, seed, 4); x.lineTo(u, base - amp * n - amp * 0.6 * Math.pow(vnoise(u * f * 3 + seed, 2), 3)); } x.lineTo(W, H); x.fill(); };
-  tree(H * 0.8, '#97a07a', 280, 0.004, 3); tree(H * 0.9, '#677452', 340, 0.006, 9); tree(H * 1.0, '#45533a', 320, 0.009, 17); x.filter = 'none';
-  return tex(c); })();
-const T_ART = (() => { const c = canvas(512, 640), x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 640); g.addColorStop(0, '#e9dcc4'); g.addColorStop(1, '#c9b18c'); x.fillStyle = g; x.fillRect(0, 0, 512, 640);
-  x.filter = 'blur(2px)'; for (const [cx_, cy, r, col] of [[200, 260, 150, '#c0643f'], [330, 380, 110, '#3f5f6e'], [240, 470, 80, '#d9a441']]) { x.fillStyle = col; x.globalAlpha = 0.85; x.beginPath(); x.arc(cx_, cy, r, 0, 7); x.fill(); } x.globalAlpha = 1; x.filter = 'none'; return tex(c); })();
+
+// Coal/rock textures
+const T_COAL = noiseTex(512, 0.5, (x, y) => {
+  const n = fbm(x * 8, y * 8, 4), m = vnoise(x * 120, y * 120);
+  const v = 1 + 0.15 * (n - 0.5) + 0.08 * (m - 0.5);
+  const sparkle = hash1(x * 1000 + y * 777) < 0.008 ? 0.3 : 0;
+  return [18 * v + sparkle * 40, 16 * v + sparkle * 30, 14 * v + sparkle * 20, 0.95 + 0.03 * m, 0.4 + 0.3 * (n - 0.5)];
+});
+const T_SANDSTONE = noiseTex(512, 0.8, (x, y) => {
+  const n = fbm(x * 4, y * 4, 3), m = vnoise(x * 80, y * 80);
+  const v = 1 + 0.08 * (n - 0.5) + 0.05 * (m - 0.5);
+  return [142 * v, 128 * v, 110 * v, 0.9 + 0.05 * m, 0.35 + 0.25 * (n - 0.5)];
+});
+const T_CONCRETE = noiseTex(512, 1.0, (x, y) => {
+  const n = fbm(x * 6, y * 6, 3), m = vnoise(x * 200, y * 200);
+  const agg = hash1(x * 500 + y * 333) < 0.12 ? 0.15 : 0;
+  return [185 * (1 - agg) + 80 * agg, 180 * (1 - agg) + 75 * agg, 170 * (1 - agg) + 70 * agg, 0.85 + 0.08 * m, 0.2 + 0.2 * (n - 0.5)];
+});
+const T_RUSTY_STEEL = noiseTex(512, 0.4, (x, y) => {
+  const n = fbm(x * 10, y * 10, 3), m = vnoise(x * 60, y * 60);
+  const rust = fbm(x * 3, y * 3, 2) > 0.6 ? 0.4 : 0;
+  const baseR = 110 + 50 * rust, baseG = 60 + 30 * rust, baseB = 35 + 15 * rust;
+  return [baseR * (1 + 0.1 * n), baseG * (1 + 0.1 * n), baseB * (1 + 0.1 * n), 0.4 + 0.2 * m + 0.3 * rust, 0.15 + 0.1 * n];
+});
+const T_CLEAN_STEEL = noiseTex(512, 0.3, (x, y) => {
+  const n = fbm(x * 20, y * 20, 2), m = vnoise(x * 100, y * 100);
+  return [190 + 15 * (n - 0.5), 195 + 15 * (n - 0.5), 205 + 15 * (n - 0.5), 0.08 + 0.05 * m, 0.02 + 0.01 * m];
+});
+const T_SOIL = noiseTex(512, 2.0, (x, y) => {
+  const n = fbm(x * 3, y * 3, 4), m = vnoise(x * 40, y * 40);
+  const v = 1 + 0.12 * (n - 0.5) + 0.06 * (m - 0.5);
+  return [62 * v, 48 * v, 34 * v, 0.98 + 0.02 * m, 0.45 + 0.3 * (n - 0.5)];
+});
+const T_GRAVEL = noiseTex(512, 0.3, (x, y) => {
+  const n = fbm(x * 15, y * 15, 3);
+  const c = hash1(x * 200 + y * 133);
+  const stone = [130, 120, 110]; const dark = [40, 35, 30];
+  const r = c < 0.5 ? stone : dark;
+  return [r[0] * (1 + 0.1 * n), r[1] * (1 + 0.1 * n), r[2] * (1 + 0.1 * n), 0.9, 0.3 + 0.2 * n];
+});
+
+// Night sky seen from surface
+const T_NIGHT_SKY = (() => {
+  const W = 2048, H = 1024; const c = canvas(W, H), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#030510'); g.addColorStop(1, '#0a0c1a'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const r = rng(888); for (let i = 0; i < 3000; i++) {
+    const sx = r() * W, sy = r() * H * 0.7, sz = r() * 2 + 0.5, a = 0.3 + r() * 0.7;
+    x.fillStyle = `rgba(255,255,255,${a})`; x.beginPath(); x.arc(sx, sy, sz, 0, 7); x.fill();
+  }
+  return tex(c);
+})();
 
 /* =====================================================================================
    GEOMETRY HELPERS + MATERIALS
-   ===================================================================================== */
+===================================================================================== */
 function rrShape(w, h, r, cx = 0, cy = 0) { const s = new THREE.Shape(); const x = cx - w / 2, y = cy - h / 2; r = Math.min(r, w / 2, h / 2);
   s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
   s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, 1.5 * Math.PI, false); return s; }
-// a flat slab with real bevelled edges (counters, table tops, panels): edges catch the light, which sells realism
 function slabGeo(shape, h, bevel = 0, seg = 3, curveSegments = 12) {
   let g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(1e-5, h - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: seg, curveSegments });
   g.rotateX(-Math.PI / 2); g.translate(0, bevel, 0); g = toCreasedNormals(g, 0.6); return g; }
-// box with world-scaled UVs so textures keep their size on every face
 function boxUV(w, h, d, tile) { const g = new THREE.BoxGeometry(w, h, d); const uv = g.attributes.uv; const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); } return g; }
-function mesh(g, m, parent, x = 0, y = 0, z = 0, cast = true, recv = true) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = recv; (parent || room).add(o); return o; }
+function mesh(g, m, parent, x = 0, y = 0, z = 0, cast = true, recv = true) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = recv; (parent || surface).add(o); return o; }
 function box(w, h, d, m, parent, x, y, z, cast = true) { return mesh(new THREE.BoxGeometry(w, h, d), m, parent, x, y, z, cast); }
 function lathe(pts, seg = 64) { return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); }
-// smooth turned profile (vases, bottles, cups, knobs): a spline through [radius, height] keys, so the outline has no kinks
 function latheSmooth(pts, n = 96, seg = 96) { const c = new THREE.CatmullRomCurve3(pts.map(([r, y]) => V3(r, y, 0)), false, 'centripetal'); return new THREE.LatheGeometry(c.getPoints(n).map(p => new THREE.Vector2(Math.max(0, p.x), p.y)), seg); }
 const std = o => new THREE.MeshStandardMaterial(o), phys = o => new THREE.MeshPhysicalMaterial(o);
+
+// Human skin/material helpers
+const SKIN_TONE = [210, 165, 135]; // Indian skin tone base
+function skinMat(variation = 0) {
+  const v = variation * 0.08;
+  return phys({ color: new THREE.Color().setRGB((SKIN_TONE[0] + v * 20) / 255, (SKIN_TONE[1] + v * 15) / 255, (SKIN_TONE[2] + v * 10) / 255), roughness: 0.65, metalness: 0.0, clearcoat: 0.1, clearcoatRoughness: 0.1 });
+}
 const M = {
-  floor: std({ map: rep(T_FLOOR.map, 5 / 2.4, 4 / 2.4), roughnessMap: rep(T_FLOOR.rough, 5 / 2.4, 4 / 2.4), bumpMap: rep(T_FLOOR.bump, 5 / 2.4, 4 / 2.4), bumpScale: 1.0, roughness: 1 }),
-  wall: std({ map: T_PLASTER.map, roughnessMap: T_PLASTER.rough, bumpMap: T_PLASTER.bump, bumpScale: 0.8, roughness: 1, color: 0xfbf7f0 }),
-  ceil: std({ color: 0xf4f1ec, roughness: 0.95 }), trim: std({ color: 0xf3f1ec, roughness: 0.4 }),
-  oak: std({ map: rep(T_OAK.map, 1 / 1.2), roughnessMap: rep(T_OAK.rough, 1 / 1.2), bumpMap: rep(T_OAK.bump, 1 / 1.2), bumpScale: 0.5, roughness: 1 }),
-  glaze: phys({ map: rep(T_GLAZE.map, 3, 1), roughnessMap: rep(T_GLAZE.rough, 3, 1), roughness: 1, clearcoat: 0.8, clearcoatRoughness: 0.08 }),
-  brass: std({ color: 0xc9a25a, metalness: 1, roughness: 0.28 }),
-  paper: std({ color: 0xece4d4, roughness: 0.85 }), cover: std({ color: 0x6b2a22, roughness: 0.6 }), cover2: std({ color: 0x2c4a5a, roughness: 0.6 }),
-  terracotta: std({ color: 0xb8674a, roughness: 0.75 }), soil: std({ color: 0x2b2018, roughness: 1 }), leaf: std({ color: 0x3c6b2e, roughness: 0.55, side: THREE.DoubleSide }),
-  glass: phys({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.08, clearcoat: 1, depthWrite: false }),
-  art: std({ map: T_ART, roughness: 0.7 }), frame: std({ color: 0x1b1a19, roughness: 0.5 }),
+  // Surface
+  ground: std({ map: rep(T_SOIL.map, 100, 100), roughnessMap: rep(T_SOIL.rough, 100, 100), bumpMap: rep(T_SOIL.bump, 100, 100), bumpScale: 2.0, roughness: 1 }),
+  gravel: std({ map: rep(T_GRAVEL.map, 50, 50), roughnessMap: rep(T_GRAVEL.rough, 50, 50), bumpMap: rep(T_GRAVEL.bump, 50, 50), bumpScale: 0.5, roughness: 0.95 }),
+  concrete: std({ map: rep(T_CONCRETE.map, 10, 10), roughnessMap: rep(T_CONCRETE.rough, 10, 10), bumpMap: rep(T_CONCRETE.bump, 10, 10), bumpScale: 1.5, roughness: 0.9 }),
+  // Mine
+  coal: std({ map: rep(T_COAL.map, 8, 8), roughnessMap: rep(T_COAL.rough, 8, 8), bumpMap: rep(T_COAL.bump, 8, 8), bumpScale: 1.2, roughness: 0.98 }),
+  sandstone: std({ map: rep(T_SANDSTONE.map, 6, 6), roughnessMap: rep(T_SANDSTONE.rough, 6, 6), bumpMap: rep(T_SANDSTONE.bump, 6, 6), bumpScale: 1.0, roughness: 0.95 }),
+  // Drill rig & capsule
+  rustySteel: std({ map: rep(T_RUSTY_STEEL.map, 5, 5), roughnessMap: rep(T_RUSTY_STEEL.rough, 5, 5), bumpMap: rep(T_RUSTY_STEEL.bump, 5, 5), bumpScale: 0.8, roughness: 0.7, metalness: 0.9 }),
+  cleanSteel: phys({ map: rep(T_CLEAN_STEEL.map, 8, 8), roughnessMap: rep(T_CLEAN_STEEL.rough, 8, 8), roughness: 0.12, metalness: 1.0, clearcoat: 0.5, clearcoatRoughness: 0.1 }),
+  // Human
+  skin0: skinMat(0), skin1: skinMat(1), skin2: skinMat(2), skin3: skinMat(-1),
+  clothingDark: std({ color: 0x1a1816, roughness: 0.85 }), // dark work clothes
+  clothingBlue: std({ color: 0x1d3a5c, roughness: 0.8 }),
+  helmetYellow: std({ color: 0xffb800, roughness: 0.3, metalness: 0.1 }),
+  helmetRed: std({ color: 0x8b1a1a, roughness: 0.3, metalness: 0.1 }),
+  bootMat: std({ color: 0x15100d, roughness: 0.7, metalness: 0.1 }),
+  // Water
+  water: phys({ color: 0x0a1a2a, roughness: 0.02, metalness: 0.0, transparent: true, opacity: 0.85, clearcoat: 1, clearcoatRoughness: 0.02, depthWrite: false, ior: 1.33 }),
+  // Misc
+  rubber: std({ color: 0x0f0f0f, roughness: 0.9 }), cableMat: std({ color: 0x1a1a1a, roughness: 0.7 }),
+  glass: phys({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.15, clearcoat: 1, depthWrite: false }),
+  emissiveRed: phys({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 15, roughness: 0.0 }),
+  emissiveGreen: phys({ color: 0x00ff00, emissive: 0x00ff00, emissiveIntensity: 8, roughness: 0.0 }),
 };
 
 /* =====================================================================================
-   ROOM SET  >>> REPLACE with the video's real-world place (keep the window + sun logic if it fits)
-   Units are metres. Room x -2.5..2.5, z -1..3, height 2.6; window in the left wall (x = -2.5).
-   ===================================================================================== */
-const RX0 = -2.5, RX1 = 2.5, RZ0 = -1.0, RZ1 = 3.0, RH = 2.6;
-const WIN = { z0: -0.8, z1: 0.5, y0: 0.95, y1: 2.25, x: RX0, zm: -0.15 };
-const SUN_DIR = V3(-0.92, 0.28, 0.27).normalize();      // direction TOWARDS the sun (low morning sun through the window)
+   SURFACE SET — DRILL SITE, NIGHT
+   Real dimensions: drill derrick ~30m tall, borehole 22" (0.559m) diameter
+===================================================================================== */
+const BOREHOLE_R = 0.2795; // 22 inch / 2 = 0.559m diameter
 {
-  const fl = new THREE.PlaneGeometry(RX1 - RX0, RZ1 - RZ0); fl.rotateX(-Math.PI / 2); mesh(fl, M.floor, room, 0, 0, (RZ0 + RZ1) / 2, false, true);
-  const T = 0.16, wb = (x0, x1, y0, y1, z0, z1, m = M.wall) => mesh(boxUV(x1 - x0, y1 - y0, z1 - z0, 2.0), m, room, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  wb(RX0 - T, RX1 + T, 0, RH, RZ0 - T, RZ0); wb(RX1, RX1 + T, 0, RH, RZ0, RZ1); wb(RX0 - T, RX1 + T, 0, RH, RZ1, RZ1 + T); wb(RX0 - T, RX1 + T, RH, RH + T, RZ0 - T, RZ1 + T, M.ceil);
-  wb(RX0 - T, RX0, 0, RH, RZ0, WIN.z0); wb(RX0 - T, RX0, 0, RH, WIN.z1, RZ1); wb(RX0 - T, RX0, 0, WIN.y0, WIN.z0, WIN.z1); wb(RX0 - T, RX0, WIN.y1, RH, WIN.z0, WIN.z1);
-  const fx0 = RX0 - 0.12, fx1 = RX0 - 0.05, fw = 0.05, fr = (z0, z1, y0, y1) => box(fx1 - fx0, y1 - y0, z1 - z0, M.trim, room, (fx0 + fx1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  fr(WIN.z0, WIN.z1, WIN.y0, WIN.y0 + fw); fr(WIN.z0, WIN.z1, WIN.y1 - fw, WIN.y1); fr(WIN.z0, WIN.z0 + fw, WIN.y0, WIN.y1); fr(WIN.z1 - fw, WIN.z1, WIN.y0, WIN.y1); fr(WIN.zm - 0.02, WIN.zm + 0.02, WIN.y0, WIN.y1);
-  box(0.2, 0.025, WIN.z1 - WIN.z0 + 0.1, M.trim, room, RX0 + 0.04, WIN.y0 - 0.0125, (WIN.z0 + WIN.z1) / 2);
-  const gl = new THREE.PlaneGeometry(WIN.z1 - WIN.z0, WIN.y1 - WIN.y0); gl.rotateY(Math.PI / 2); const g = mesh(gl, M.glass, room, RX0 - 0.085, (WIN.y0 + WIN.y1) / 2, (WIN.z0 + WIN.z1) / 2, false, false); g.renderOrder = 2;
-  const og = new THREE.PlaneGeometry(10, 6); og.rotateY(Math.PI / 2); const out = new THREE.Mesh(og, new THREE.MeshBasicMaterial({ map: T_OUT, color: new THREE.Color(2.2, 2.2, 2.2) })); out.position.set(-5.5, 1.5, 0.0); room.add(out);
-  // skirting
-  box(RX1 - RX0, 0.085, 0.014, M.trim, room, 0, 0.0425, RZ0 + 0.007); box(0.014, 0.085, RZ1 - RZ0, M.trim, room, RX1 - 0.007, 0.0425, (RZ0 + RZ1) / 2);
-  // a framed print on the back wall and a floor plant: set dressing so the room reads as lived-in
-  box(0.62, 0.78, 0.03, M.frame, room, 0.55, 1.55, RZ0 + 0.015); box(0.54, 0.7, 0.005, M.art, room, 0.55, 1.55, RZ0 + 0.033, false);
-  const pot = mesh(lathe([[0, 0], [0.13, 0], [0.16, 0.3], [0.17, 0.32], [0.155, 0.32], [0.14, 0.05], [0, 0.05]]), M.terracotta, room, 1.7, 0, -0.55);
-  mesh(new THREE.CircleGeometry(0.15, 32).rotateX(-Math.PI / 2), M.soil, room, 1.7, 0.29, -0.55, false);
-  const lr = rng(5); for (let i = 0; i < 22; i++) { const a = lr() * 6.28, tilt = 0.2 + lr() * 0.9, len = 0.35 + lr() * 0.45; const lg = new THREE.PlaneGeometry(0.09, len, 1, 4); lg.translate(0, len / 2, 0);
-    const p = lg.attributes.position; for (let k = 0; k < p.count; k++) { const yy = p.getY(k) / len; p.setX(k, p.getX(k) * Math.sin(Math.PI * Math.min(1, yy * 1.1 + 0.05))); p.setZ(k, -0.12 * yy * yy * len); } lg.computeVertexNormals();
-    const l = mesh(lg, M.leaf, room, 1.7, 0.3, -0.55); l.rotation.set(0, a, 0); l.rotateX(tilt); }
+  // Ground plane
+  const groundGeo = new THREE.PlaneGeometry(200, 200, 50, 50);
+  const pos = groundGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i);
+    const nz = fbm(x * 0.1, y * 0.1, 3) * 0.15 + vnoise(x * 2, y * 2) * 0.04;
+    pos.setZ(i, isFinite(nz) ? nz : 0);
+  }
+  groundGeo.computeVertexNormals();
+  mesh(groundGeo, M.ground, surface, 0, 0, 0, false, true);
+
+  // Gravel pad around drill
+  mesh(new THREE.CylinderGeometry(8, 8, 0.3, 64), M.gravel, surface, 0, 0.15, 0, false, true);
+
+  // Concrete base for rig
+  mesh(boxUV(12, 0.5, 12, 2), M.concrete, surface, 0, 0.25, 0);
+
+  // ===== DRILL DERRICK (realistic oil/coal exploration rig) =====
+  const derrick = new THREE.Group(); derrick.position.set(0, 0, 0); surface.add(derrick);
+
+  // Four legs, lattice structure
+  const legMat = M.rustySteel;
+  const legGeo = new THREE.BoxGeometry(0.35, 30, 0.35);
+  const legOffsets = [[-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5]];
+  legOffsets.forEach(([x, z]) => {
+    mesh(legGeo, legMat, derrick, x, 15, z);
+    // Cross bracing
+    for (let h = 2; h < 28; h += 3) {
+      mesh(new THREE.BoxGeometry(5.2, 0.15, 0.15), legMat, derrick, 0, h, z);
+      mesh(new THREE.BoxGeometry(0.15, 0.15, 5.2), legMat, derrick, x, h, 0);
+    }
+  });
+
+  // Crown block at top
+  mesh(new THREE.BoxGeometry(6, 1.5, 3, 1, 1, 1), legMat, derrick, 0, 30.75, 0);
+  // Travelling block / hook
+  const hook = new THREE.Group(); hook.position.set(0, 10, 0); derrick.add(hook);
+  mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.2, 16), M.cleanSteel, hook, 0, 0, 0);
+  mesh(new THREE.BoxGeometry(1.2, 0.4, 1.2), M.cleanSteel, hook, 0, -0.8, 0);
+
+  // Drill pipe string (going down into borehole)
+  const pipeGeo = new THREE.CylinderGeometry(BOREHOLE_R * 0.9, BOREHOLE_R * 0.9, 1, 16);
+  const pipeSections = [];
+  for (let i = 0; i < 100; i++) {
+    const pipe = mesh(pipeGeo, M.cleanSteel, derrick, 0, 10 - i * 1.0, 0);
+    pipeSections.push(pipe);
+  }
+
+  // Mud tanks, generators, control cabin
+  mesh(new THREE.BoxGeometry(4, 2.5, 3), M.rustySteel, surface, -12, 1.25, 8);
+  mesh(new THREE.BoxGeometry(3, 2.5, 2.5), M.rustySteel, surface, 12, 1.25, 8);
+  mesh(new THREE.BoxGeometry(3, 2.5, 2), M.concrete, surface, 0, 1.25, -10);
+
+  // Floodlights on derrick
+  const floodMat = phys({ emissive: 0xffffee, emissiveIntensity: 40, roughness: 0.0 });
+  for (const [x, z, h] of [[-2.5, -2.5, 28], [2.5, -2.5, 28], [-2.5, 2.5, 15], [2.5, 2.5, 15]]) {
+    const fl = new THREE.SpotLight(0xffffee, 80000, 80, Math.PI / 6, 0.5, 1); fl.castShadow = true;
+    fl.shadow.mapSize.set(2048, 2048); fl.position.set(x, h, z); fl.target.position.set(0, 0, 0);
+    derrick.add(fl, fl.target);
+    mesh(new THREE.ConeGeometry(0.25, 0.5, 16), floodMat, derrick, x, h - 0.2, z);
+  }
+
+  // Borehole (visible at surface)
+  const boreholeGeo = new THREE.CylinderGeometry(BOREHOLE_R, BOREHOLE_R, 0.5, 32);
+  mesh(boreholeGeo, M.coal, surface, 0, 0.25, 0, false, false);
+
+  // Night sky dome
+  const skyGeo = new THREE.SphereGeometry(150, 32, 16);
+  const skyMat = new THREE.MeshBasicMaterial({ map: T_NIGHT_SKY, side: THREE.BackSide, depthWrite: false });
+  const sky = new THREE.Mesh(skyGeo, skyMat); surface.add(sky);
+
+  // Moon
+  const moonGeo = new THREE.SphereGeometry(5, 32, 32);
+  const moonMat = new THREE.MeshBasicMaterial({ color: 0xfff8e7, transparent: true, opacity: 0.9 });
+  const moon = new THREE.Mesh(moonGeo, moonMat); moon.position.set(-60, 40, -80); surface.add(moon);
+  const moonLight = new THREE.DirectionalLight(0xfff8e7, 0.08); moonLight.position.set(-60, 40, -80); surface.add(moonLight);
 }
 
 /* =====================================================================================
-   HERO  >>> REPLACE with the subject of the video (build it to real size, with real parts inside
-   if the video opens it up). The placeholder: an oak side table under the window with a glazed vase,
-   a brass sphere and two books.
-   ===================================================================================== */
-const TABLE = V3(-1.25, 0.72, -0.3);
-const HERO = new THREE.Group(); HERO.position.copy(TABLE); room.add(HERO);
-const hp = (x, y, z) => HERO.localToWorld(V3(x, y, z));     // hero-local -> world (call HERO.updateMatrixWorld(true) first)
+   MINE SET — 330 FT (100.6 M) DEEP FLOODED GALLERY
+   Real coal seam: ~2-3m thick, pillars, timber supports, water rising
+===================================================================================== */
 {
-  mesh(slabGeo(rrShape(1.1, 0.62, 0.03), 0.035, 0.006, 3), M.oak, room, TABLE.x, TABLE.y - 0.035, TABLE.z);
-  for (const [dx, dz] of [[-0.5, -0.25], [0.5, -0.25], [-0.5, 0.25], [0.5, 0.25]]) mesh(new THREE.CylinderGeometry(0.018, 0.014, TABLE.y - 0.035, 16), M.oak, room, TABLE.x + dx, (TABLE.y - 0.035) / 2, TABLE.z + dz);
-  mesh(latheSmooth([[0, 0], [0.045, 0.0], [0.05, 0.004], [0.072, 0.04], [0.085, 0.1], [0.078, 0.16], [0.055, 0.215], [0.036, 0.25], [0.033, 0.272], [0.04, 0.284], [0.036, 0.288], [0.029, 0.27], [0.026, 0.24], [0.0, 0.235]]), M.glaze, HERO, 0.05, 0, -0.05);
-  mesh(new THREE.SphereGeometry(0.045, 48, 32), M.brass, HERO, -0.14, 0.045, 0.08);
-  mesh(new RoundedBoxGeometry(0.24, 0.035, 0.17, 3, 0.004), M.cover, HERO, -0.2, 0.0175, -0.12).rotation.y = 0.25;
-  mesh(new RoundedBoxGeometry(0.2, 0.03, 0.15, 3, 0.004), M.cover2, HERO, -0.19, 0.05, -0.11).rotation.y = 0.1;
+  mine.position.y = MINE_Y;
+
+  // Main gallery: 4m wide, 2.5m high, runs along Z
+  const GAL_W = 4, GAL_H = 2.5, GAL_L = 80;
+
+  // Floor (coal)
+  const floorGeo = boxUV(GAL_W, 0.5, GAL_L, 1); mesh(floorGeo, M.coal, mine, 0, -GAL_H / 2 - 0.25, 0, false, true);
+
+  // Ceiling (coal)
+  const ceilGeo = boxUV(GAL_W, 0.5, GAL_L, 1); mesh(ceilGeo, M.coal, mine, 0, GAL_H / 2 + 0.25, 0, false, true);
+
+  // Side walls (sandstone/coal mix)
+  const wallGeo = boxUV(0.5, GAL_H, GAL_L, 1);
+  mesh(wallGeo, M.sandstone, mine, -GAL_W / 2 - 0.25, 0, 0);
+  mesh(wallGeo, M.sandstone, mine, GAL_W / 2 + 0.25, 0, 0);
+
+  // Pillars (coal left to support roof) - 2m x 2m x 2.5m, spaced every 6m
+  const pillarGeo = boxUV(2, GAL_H, 2, 0.5);
+  for (let z = -GAL_L / 2 + 3; z < GAL_L / 2; z += 6) {
+    mesh(pillarGeo, M.coal, mine, -GAL_W / 2 + 1, 0, z);
+    mesh(pillarGeo, M.coal, mine, GAL_W / 2 - 1, 0, z);
+  }
+
+  // Timber props (emergency supports)
+  const propGeo = new THREE.CylinderGeometry(0.15, 0.18, GAL_H - 0.2, 8);
+  const propMat = woodTex({ S: 512, tile: 0.5, plankW: 0.05, base: [90, 60, 35], vari: 0.2, rough: 0.8, seed: 44 });
+  for (let z = -GAL_L / 2 + 2; z < GAL_L / 2; z += 4) {
+    const r = rng(z * 100);
+    if (r() > 0.5) {
+      mesh(propGeo, std({ map: propMat.map, roughnessMap: propMat.rough, bumpMap: propMat.bump, bumpScale: 0.3, roughness: 0.85 }),
+        mine, -GAL_W / 2 + 0.5 + r() * 2, 0, z);
+    }
+  }
+
+  // Borehole piercing through ceiling at z=0 (where capsule comes down)
+  const boreLen = 100.6; // full depth
+  const boreGeo = new THREE.CylinderGeometry(BOREHOLE_R, BOREHOLE_R, boreLen, 32);
+  const boreMat = new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
+  const borehole = new THREE.Mesh(boreGeo, boreMat); borehole.position.set(0, -boreLen / 2, 0); mine.add(borehole);
+
+  // Water rising in gallery (animated in update)
+  const waterGeo = boxUV(GAL_W - 0.2, 1, GAL_L - 2, 1);
+  const waterMesh = mesh(waterGeo, M.water, mine, 0, -GAL_H / 2 + 0.5, 0, false, false);
+  waterMesh.userData = { baseY: -GAL_H / 2 + 0.5, maxY: GAL_H / 2 - 0.5 };
+
+  // Floating debris in water
+  const debris = new THREE.Group(); mine.add(debris);
+  const rDebris = rng(777);
+  for (let i = 0; i < 200; i++) {
+    const g = new THREE.BoxGeometry(0.05 + rDebris() * 0.15, 0.02 + rDebris() * 0.08, 0.05 + rDebris() * 0.15);
+    const m = std({ color: new THREE.Color().setHSL(0.1, 0.1, 0.1 + rDebris() * 0.15), roughness: 0.9 });
+    const dm = mesh(g, m, debris, (rDebris() - 0.5) * 3.5, -GAL_H / 2 + 0.6 + rDebris() * 1.5, (rDebris() - 0.5) * (GAL_L - 4));
+    dm.userData = { phase: rDebris() * 6.28, amp: 0.02 + rDebris() * 0.03, speed: 0.3 + rDebris() * 0.4 };
+  }
+  // Animate debris (will be called from update)
+  debris.userData.isDebris = true;
+
+  // Mine lighting — cap lamps on miners, plus some installed lights
+  const capLampMat = phys({ emissive: 0xffffee, emissiveIntensity: 8, roughness: 0.0 });
+  for (let z = -35; z <= 35; z += 10) {
+    const cl = new THREE.SpotLight(0xffffee, 500, 15, Math.PI / 5, 0.5, 1); cl.castShadow = true;
+    cl.shadow.mapSize.set(1024, 1024); cl.position.set(0, GAL_H / 2 - 0.3, z); cl.target.position.set(0, 0, z);
+    mine.add(cl, cl.target);
+    mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 16), capLampMat, mine, 0, GAL_H / 2 - 0.3, z);
+  }
+
+  // Emergency refuge chamber at far end
+  mesh(new THREE.BoxGeometry(5, 2.5, 4), M.rustySteel, mine, 0, 0, GAL_L / 2 - 2);
 }
-HERO.updateMatrixWorld(true);
 
 /* =====================================================================================
-   INSIDE SET  >>> REPLACE with the macro / inside view (molecules, circuits, cells, waves...)
-   A glowing gradient void with drifting particles and flow streaks, lit by its own key + rim.
-   ===================================================================================== */
-const insideBg = new THREE.Mesh(new THREE.SphereGeometry(8, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
-  uniforms: { uTop: { value: new THREE.Color(0.006, 0.02, 0.035) }, uBot: { value: new THREE.Color(0.0, 0.003, 0.008) }, uGlow: { value: new THREE.Color(0.03, 0.12, 0.2) }, uTime: { value: 0 } },
-  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform vec3 uTop, uBot, uGlow; uniform float uTime; varying vec3 vP;
-    void main(){ float y = vP.y * 0.5 + 0.5; vec3 c = mix(uBot, uTop, y); float g = max(0.0, dot(vP, normalize(vec3(-0.4, 0.3, -1.0)))); c += uGlow * g * g * g; gl_FragColor = vec4(c, 1.0); }` }));
-insideBg.position.copy(INSIDE); inside.add(insideBg);
-const PARTS = (() => { const r = rng(31), n = 240; return Array.from({ length: n }, (_, i) => ({ p: V3((r() - 0.5) * 3.4, (r() - 0.5) * 2.0, -2.4 + r() * 2.8), s: 0.4 + 1.2 * r() * r(), ph: r() * 6.28 })); })();
-const partMat = phys({ color: 0xbfe6ff, roughness: 0.18, metalness: 0.0, clearcoat: 0.6, emissive: 0x2a8fc0, emissiveIntensity: 0.18 });
-const parts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 24, 16), partMat, PARTS.length); parts.castShadow = false; inside.add(parts);
-const insideKey = new THREE.DirectionalLight(0xdff2ff, 2.2); insideKey.position.copy(INSIDE).add(V3(-2, 3, 2)); insideKey.target.position.copy(INSIDE); inside.add(insideKey, insideKey.target);
-const insideRim = new THREE.PointLight(0xffb070, 3, 6, 2); insideRim.position.copy(INSIDE).add(V3(1.5, 0.6, -1.5)); inside.add(insideRim);
+   CAPSULE — 7 FT (2.13 M) TALL, 21 INCH (0.53 M) OD STEEL CAPSULE
+   Fits in 22" borehole with clearance. Holds 1 person.
+===================================================================================== */
+{
+  const CAP_H = 2.13, CAP_R = 0.265, WALL_T = 0.012;
+  capsule.position.set(0, CAPSULE_Y, 0);
+
+  // Outer shell
+  const shellGeo = new THREE.CylinderGeometry(CAP_R, CAP_R, CAP_H, 32, 1, true);
+  const shell = mesh(shellGeo, M.cleanSteel, capsule, 0, CAP_H / 2, 0);
+  shell.castShadow = true; shell.receiveShadow = true;
+
+  // Inner shell (double wall)
+  const innerGeo = new THREE.CylinderGeometry(CAP_R - WALL_T * 2, CAP_R - WALL_T * 2, CAP_H - 0.1, 32, 1, true);
+  mesh(innerGeo, M.cleanSteel, capsule, 0, CAP_H / 2, 0);
+
+  // Bottom dome (hemisphere)
+  const bottomGeo = new THREE.SphereGeometry(CAP_R, 32, 16, 0, 6.28, 0, Math.PI / 2);
+  mesh(bottomGeo, M.cleanSteel, capsule, 0, 0, 0);
+
+  // Top dome with hatch
+  const topGeo = new THREE.SphereGeometry(CAP_R, 32, 16, 0, 6.28, 0, Math.PI / 2);
+  const top = mesh(topGeo, M.cleanSteel, capsule, 0, CAP_H, 0);
+  top.rotation.x = Math.PI;
+
+  // Hatch (0.6m diameter)
+  const hatchGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.05, 32);
+  mesh(hatchGeo, M.cleanSteel, capsule, 0, CAP_H + 0.025, 0);
+  const hatchCover = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 32), M.cleanSteel, capsule, 0, CAP_H + 0.09, 0);
+  hatchCover.userData = { isHatch: true, closed: true };
+
+  // Internal: seat, harness, oxygen bottle, light
+  const seatGeo = new THREE.BoxGeometry(0.45, 0.04, 0.4); mesh(seatGeo, M.clothingDark, capsule, 0, 0.45, -0.15);
+  const backGeo = new THREE.BoxGeometry(0.45, 0.8, 0.04); mesh(backGeo, M.clothingDark, capsule, 0, 0.85, -0.35);
+  // Oxygen bottle
+  mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 16), M.cleanSteel, capsule, 0.2, 0.7, 0.18);
+  // Internal light
+  const intLight = new THREE.PointLight(0xffffee, 2, 3, 2); intLight.position.set(0, CAP_H - 0.1, 0); capsule.add(intLight);
+
+  // Guide wheels (4) that ride on borehole wall
+  for (const angle of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) {
+    const gw = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 16), M.rubber, capsule,
+      Math.cos(angle) * (CAP_R - 0.02), CAP_H / 2, Math.sin(angle) * (CAP_R - 0.02));
+    gw.rotation.z = Math.PI / 2;
+  }
+
+  // Lifting eye / shackle at top
+  mesh(new THREE.TorusGeometry(0.15, 0.03, 16, 32), M.cleanSteel, capsule, 0, CAP_H + 0.15, 0).rotation.x = Math.PI / 2;
+}
+
+/* =====================================================================================
+   HUMAN CHARACTERS — REALISTIC PROPORTIONS (not cartoon)
+   Engineer Jaswant Singh Gill (turban, mustache, distinct face)
+   65 miners (varied builds, dark clothes, helmets, cap lamps)
+===================================================================================== */
+function buildHuman(opts = {}) {
+  const {
+    height = 1.7,        // meters
+    build = 'average',   // 'thin', 'average', 'stocky'
+    skin = M.skin0,
+    clothing = M.clothingDark,
+    helmet = M.helmetYellow,
+    hasCapLamp = true,
+    position = V3(0, 0, 0),
+    rotation = V3(0, 0, 0),
+    parent = mine,
+    animation = 'stand', // 'stand', 'sit', 'kneel', 'work'
+    isGill = false,
+  } = opts;
+
+  const group = new THREE.Group();
+  group.position.copy(position);
+  group.rotation.set(rotation.x, rotation.y, rotation.z);
+  parent.add(group);
+
+  // Proportions (realistic human ratios)
+  const h = height;
+  const headH = h * 0.13;        // ~22cm
+  const neckH = h * 0.04;
+  const torsoH = h * 0.3;        // ~51cm
+  const upperArmH = h * 0.18;    // ~31cm
+  const lowerArmH = h * 0.16;    // ~27cm
+  const handH = h * 0.065;       // ~11cm
+  const upperLegH = h * 0.24;    // ~41cm
+  const lowerLegH = h * 0.24;    // ~41cm
+  const footH = h * 0.04;        // ~7cm
+
+  const shoulderW = h * 0.22;    // shoulder width
+  const hipW = h * 0.18;
+  const chestD = build === 'stocky' ? h * 0.18 : build === 'thin' ? h * 0.13 : h * 0.15;
+  const waistD = build === 'stocky' ? h * 0.16 : build === 'thin' ? h * 0.11 : h * 0.13;
+
+  let y = 0;
+
+  // Feet
+  const footGeo = new THREE.BoxGeometry(h * 0.1, footH, h * 0.24, 1, 1, 1);
+  const footL = mesh(footGeo, M.bootMat, group, -shoulderW * 0.35, y + footH / 2, 0);
+  const footR = mesh(footGeo, M.bootMat, group, shoulderW * 0.35, y + footH / 2, 0);
+  y += footH;
+
+  // Lower legs
+  const lLegGeo = new THREE.CylinderGeometry(h * 0.055, h * 0.04, lowerLegH, 12);
+  mesh(lLegGeo, clothing, group, -shoulderW * 0.35, y + lowerLegH / 2, 0);
+  mesh(lLegGeo, clothing, group, shoulderW * 0.35, y + lowerLegH / 2, 0);
+  y += lowerLegH;
+
+  // Knees (slightly wider)
+  const kneeGeo = new THREE.SphereGeometry(h * 0.055, 12, 12);
+  mesh(kneeGeo, clothing, group, -shoulderW * 0.35, y, 0);
+  mesh(kneeGeo, clothing, group, shoulderW * 0.35, y, 0);
+  y += h * 0.03;
+
+  // Upper legs
+  const uLegGeo = new THREE.CylinderGeometry(h * 0.07, h * 0.055, upperLegH - h * 0.03, 12);
+  mesh(uLegGeo, clothing, group, -hipW * 0.5, y + (upperLegH - h * 0.03) / 2, 0);
+  mesh(uLegGeo, clothing, group, hipW * 0.5, y + (upperLegH - h * 0.03) / 2, 0);
+  y += upperLegH - h * 0.03;
+
+  // Hips / pelvis
+  const pelvisGeo = new THREE.BoxGeometry(hipW * 1.2, h * 0.12, chestD);
+  mesh(pelvisGeo, clothing, group, 0, y + h * 0.06, 0);
+  y += h * 0.12;
+
+  // Torso (lower spine to shoulders)
+  const torsoGeo = new THREE.BoxGeometry(shoulderW, torsoH - h * 0.12, chestD);
+  const torso = mesh(torsoGeo, clothing, group, 0, y + (torsoH - h * 0.12) / 2, 0);
+  y += torsoH - h * 0.12;
+
+  // Neck
+  const neckGeo = new THREE.CylinderGeometry(h * 0.045, h * 0.05, neckH, 12);
+  mesh(neckGeo, skin, group, 0, y + neckH / 2, 0);
+  y += neckH;
+
+  // Head
+  const headGeo = new THREE.SphereGeometry(headH * 0.55, 24, 24);
+  const head = mesh(headGeo, skin, group, 0, y + headH * 0.55, 0);
+  head.scale.set(1, 1.1, 0.95);
+  y += headH * 1.1;
+
+  // Face details for Gill
+  if (isGill) {
+    // Turban (wrapped cloth)
+    const turbanGeo = new THREE.CylinderGeometry(headH * 0.65, headH * 0.6, headH * 0.7, 16);
+    const turbanMat = std({ color: 0xffffff, roughness: 0.7 });
+    const turban = mesh(turbanGeo, turbanMat, head, 0, headH * 0.6, 0);
+
+    // Mustache
+    const mustacheGeo = new THREE.BoxGeometry(headH * 0.5, headH * 0.06, headH * 0.04);
+    const hairMat = std({ color: 0x1a1008, roughness: 0.8 });
+    mesh(mustacheGeo, hairMat, head, 0, -headH * 0.12, headH * 0.55);
+
+    // Eyes
+    const eyeGeo = new THREE.SphereGeometry(headH * 0.045, 12, 12);
+    const eyeMat = std({ color: 0x100804, roughness: 0.3 });
+    mesh(eyeGeo, eyeMat, head, -headH * 0.12, headH * 0.05, headH * 0.52);
+    mesh(eyeGeo, eyeMat, head, headH * 0.12, headH * 0.05, headH * 0.52);
+  } else {
+    // Helmet
+    const helmetGeo = new THREE.SphereGeometry(headH * 0.62, 16, 16, 0, 6.28, 0, Math.PI / 2);
+    const hMesh = mesh(helmetGeo, helmet, head, 0, headH * 0.1, 0);
+    hMesh.scale.set(1.05, 0.9, 1.05);
+
+    // Cap lamp bracket
+    if (hasCapLamp) {
+      const bracket = mesh(new THREE.BoxGeometry(0.04, 0.06, 0.08), M.rustySteel, head, 0.35, headH * 0.15, 0.2);
+      const lamp = new THREE.SpotLight(0xffffee, 800, 20, Math.PI / 4, 0.5, 1);
+      lamp.position.set(0.35, headH * 0.25, 0.35); lamp.target.position.set(0.5, 0, 0.5);
+      head.add(lamp, lamp.target);
+      const lampGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.06, 12);
+      const lampMat = phys({ emissive: 0xffffee, emissiveIntensity: 15, roughness: 0.0 });
+      mesh(lampGeo, lampMat, head, 0.35, headH * 0.25, 0.3);
+    }
+  }
+
+  // Shoulders
+  const shoulderGeo = new THREE.SphereGeometry(h * 0.065, 12, 12);
+  mesh(shoulderGeo, clothing, group, -shoulderW * 0.5, y - h * 0.02, 0);
+  mesh(shoulderGeo, clothing, group, shoulderW * 0.5, y - h * 0.02, 0);
+
+  // Upper arms
+  const uArmGeo = new THREE.CylinderGeometry(h * 0.045, h * 0.038, upperArmH, 12);
+  const armL = mesh(uArmGeo, clothing, group, -shoulderW * 0.5, y - upperArmH / 2 - h * 0.02, 0);
+  const armR = mesh(uArmGeo, clothing, group, shoulderW * 0.5, y - upperArmH / 2 - h * 0.02, 0);
+
+  // Elbows
+  const elbowGeo = new THREE.SphereGeometry(h * 0.04, 12, 12);
+  const elbowY = y - upperArmH - h * 0.02;
+  mesh(elbowGeo, clothing, group, -shoulderW * 0.5, elbowY, 0);
+  mesh(elbowGeo, clothing, group, shoulderW * 0.5, elbowY, 0);
+
+  // Lower arms
+  const lArmGeo = new THREE.CylinderGeometry(h * 0.038, h * 0.03, lowerArmH, 12);
+  const lArmY = elbowY - lowerArmH / 2 - h * 0.02;
+  mesh(lArmGeo, clothing, group, -shoulderW * 0.5, lArmY, 0);
+  mesh(lArmGeo, clothing, group, shoulderW * 0.5, lArmY, 0);
+
+  // Hands
+  const handGeo = new THREE.BoxGeometry(h * 0.085, h * 0.035, h * 0.11);
+  const handY = lArmY - lowerArmH / 2 - h * 0.02;
+  mesh(handGeo, skin, group, -shoulderW * 0.5, handY, 0);
+  mesh(handGeo, skin, group, shoulderW * 0.5, handY, 0);
+
+  // Animation pose adjustments
+  if (animation === 'sit') {
+    // Rotate hips, knees, ankles for sitting in capsule
+    group.traverse(obj => {
+      if (obj === group) return;
+      // Could add pose logic here
+    });
+  }
+
+  // Store refs for animation
+  group.userData = { isGill, height: h, armL, armR, head, animation };
+  return group;
+}
+
+/* =====================================================================================
+   POPULATE MINE WITH 65 MINERS + GILL IN CAPSULE
+===================================================================================== */
+const miners = [];
+const rMiners = rng(1989);
+
+// 65 miners in the gallery (z from -30 to 30)
+for (let i = 0; i < 65; i++) {
+  const z = -30 + (i / 64) * 60 + (rMiners() - 0.5) * 1.5;
+  const x = (rMiners() - 0.5) * 2.5; // within gallery width
+  const buildType = rMiners() > 0.7 ? 'stocky' : rMiners() > 0.3 ? 'average' : 'thin';
+  const h = 1.62 + rMiners() * 0.18;
+  const skinVar = Math.floor(rMiners() * 4);
+  const helmetColor = rMiners() > 0.5 ? M.helmetYellow : M.helmetRed;
+
+  const m = buildHuman({
+    height: h, build: buildType,
+    skin: M[`skin${skinVar}`],
+    clothing: rMiners() > 0.5 ? M.clothingDark : M.clothingBlue,
+    helmet: helmetColor,
+    hasCapLamp: true,
+    position: V3(x, MINE_Y - 1.0, z), // standing on floor
+    rotation: V3(0, (rMiners() - 0.5) * 0.5, 0), // slight random facing
+    animation: 'stand',
+  });
+  m.userData = { index: i, targetZ: z, state: 'waiting', phase: rMiners() * 6.28 };
+  miners.push(m);
+}
+
+// Gill inside capsule (will be animated descending)
+const gill = buildHuman({
+  height: 1.75, build: 'average',
+  skin: M.skin0, clothing: M.clothingBlue, helmet: M.helmetRed,
+  hasCapLamp: false, isGill: true,
+  position: V3(0, CAPSULE_Y + 1.0, 0), // inside capsule seat
+  parent: capsule,
+  animation: 'sit',
+});
+gill.userData.isGill = true;
+
+// Rescue sequence state
+let rescuedCount = 0;
+let gillDescended = false;
+let capsuleAtBottom = false;
 
 /* =====================================================================================
    LIGHTS + FX
-   ===================================================================================== */
-const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.86, 0.68), 7.0); sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 30 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012;
-sun.position.copy(V3(-0.3, 1.0, -0.4)).addScaledVector(SUN_DIR, 12); sun.target.position.set(-0.3, 1.0, -0.4); scene.add(sun, sun.target);
-const hemi = new THREE.HemisphereLight(0xe2ebff, 0x8a6c50, 0.25); scene.add(hemi);
-// litWin(p): is point p in the sunbeam coming through the window? (used by the dust and the sun-shaft pass)
+===================================================================================== */
+const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.86, 0.68), 0); // no sun at night
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80 });
+sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012;
+sun.position.set(-30, 40, -30); sun.target.position.set(0, 0, 0); scene.add(sun, sun.target);
+
+const hemi = new THREE.HemisphereLight(0x1a1a2e, 0x0a0a12, 0.15); scene.add(hemi);
+
+// Surface floodlights (already added to derrick)
+
+// Mine ambient (very dark)
+const mineHemi = new THREE.HemisphereLight(0x080604, 0x020202, 0.08); mine.add(mineHemi);
+
+// Capsule interior light (already added)
+
+// Dust in surface floodlights
 const BEAM_GLSL = `
   uniform vec3 uSunDir; uniform vec4 uWin; uniform float uMull; uniform float uWinX;
   float litWin(vec3 p){ float s = (uWinX - p.x) / uSunDir.x; if (s < 0.0) return 0.0; vec3 q = p + uSunDir * s;
     float m = smoothstep(uWin.x, uWin.x + 0.015, q.z) * smoothstep(uWin.y, uWin.y - 0.015, q.z) * smoothstep(uWin.z, uWin.z + 0.015, q.y) * smoothstep(uWin.w, uWin.w - 0.015, q.y);
     return m * smoothstep(0.018, 0.03, abs(q.z - uMull)); }
 `;
-const BU = { uSunDir: { value: SUN_DIR }, uWin: { value: new THREE.Vector4(WIN.z0 + 0.05, WIN.z1 - 0.05, WIN.y0 + 0.05, WIN.y1 - 0.05) }, uMull: { value: WIN.zm }, uWinX: { value: RX0 - 0.085 } };
-const dust = (() => { const n = 2200, r = rng(77), pos = new Float32Array(n * 3), ph = new Float32Array(n);
-  for (let i = 0; i < n; i++) { pos[i * 3] = -2.4 + r() * 3.6; pos[i * 3 + 1] = 0.5 + r() * 1.9; pos[i * 3 + 2] = -1.0 + r() * 2.2; ph[i] = r(); }
+const SURF_SUN = V3(-0.3, 0.8, -0.5).normalize();
+const BU = { uSunDir: { value: SURF_SUN }, uWin: { value: new THREE.Vector4(-4, 4, 0.5, 15) }, uMull: { value: 0 }, uWinX: { value: 0 } };
+const dust = (() => {
+  const n = 3000, r = rng(77), pos = new Float32Array(n * 3), ph = new Float32Array(n);
+  for (let i = 0; i < n; i++) { pos[i * 3] = -15 + r() * 30; pos[i * 3 + 1] = 0.5 + r() * 25; pos[i * 3 + 2] = -15 + r() * 30; ph[i] = r(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.BufferAttribute(ph, 1));
   const m = new THREE.ShaderMaterial({ uniforms: { ...BU, uTime: { value: 0 }, uProj: { value: 500 }, uSunCol: { value: new THREE.Color(1.0, 0.86, 0.68) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float ph; uniform float uTime, uProj; varying float vB; ${BEAM_GLSL}
-      void main(){ vec3 p = position + vec3(sin(uTime * 0.13 + ph * 40.0), sin(uTime * 0.09 + ph * 17.0) - uTime * 0.02, cos(uTime * 0.11 + ph * 29.0)) * 0.05;
+      void main(){ vec3 p = position + vec3(sin(uTime * 0.13 + ph * 40.0), sin(uTime * 0.09 + ph * 17.0) - uTime * 0.02, cos(uTime * 0.11 + ph * 29.0)) * 0.08;
         vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vB = litWin(p) * (0.4 + 0.6 * fract(ph * 7.3));
         gl_PointSize = max(1.4, (0.0011 + 0.0012 * fract(ph * 13.1)) * uProj / -mv.z); }`,
     fragmentShader: `uniform vec3 uSunCol; varying float vB; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.15, length(d)); gl_FragColor = vec4(uSunCol * vB * 1.6 * a, 1.0); }` });
-  const pts = new THREE.Points(g, m); pts.frustumCulled = false; room.add(pts); return pts; })();
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; surface.add(pts); return pts; })();
 
-// Ribbon: a camera-facing glowing strip through a list of points {p: Vector3, a: alpha}. Use it for waves, rays,
-// current, flow lines, trajectories. Width never drops below pxW pixels, so it reads at any distance.
+/* =====================================================================================
+   RIBBONS for water streams, cable, capsule descent trail
+===================================================================================== */
 let W = CFG.width, H = CFG.height;
 class Ribbon {
   constructor(n, color, parent = scene) { this.n = n; const g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 6); this.al = new Float32Array(n * 2); const side = new Float32Array(n * 2), idx = [];
     for (let i = 0; i < n; i++) { side[2 * i] = -1; side[2 * i + 1] = 1; if (i < n - 1) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('al', new THREE.BufferAttribute(this.al, 1)); g.setAttribute('side', new THREE.BufferAttribute(side, 1)); g.setIndex(idx);
-    // depthWrite true: the DOF pass reads depth, so a glow that writes no depth gets blurred as if it were the far wall
     this.mat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: color.clone() }, uGain: { value: 1 } }, blending: THREE.AdditiveBlending, depthWrite: true, transparent: true, side: THREE.DoubleSide,
       vertexShader: 'attribute float al; attribute float side; varying float vA; varying float vS; void main(){ vA = al; vS = side; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform vec3 uCol; uniform float uGain; varying float vA; varying float vS; void main(){ float e = max(0.0, 1.0 - vS * vS); gl_FragColor = vec4(uCol * (pow(e, 5.0) * 1.2 + e * e * 0.18) * vA * uGain, 1.0); }' });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.visible = false; parent.add(this.mesh); }
-  update(pts, cam, baseW, pxW) { const camPos = cam.position, tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), T = new THREE.Vector3(), Vv = new THREE.Vector3(), S = new THREE.Vector3();
+  update(pts, cam, baseW, pxW) { 
+    if (!pts || pts.length < 2) { this.hide(); return; }
+    const camPos = cam.position, tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), T = new THREE.Vector3(), Vv = new THREE.Vector3(), S = new THREE.Vector3();
     const n = Math.min(pts.length, this.n); this.mesh.visible = n > 1;
-    for (let i = 0; i < this.n; i++) { const k = Math.min(i, n - 1); const p = pts[k].p; T.subVectors(pts[Math.min(k + 1, n - 1)].p, pts[Math.max(k - 1, 0)].p); Vv.subVectors(camPos, p); const dist = Vv.length();
-      S.crossVectors(T, Vv).normalize(); const a = i < n ? pts[k].a : 0; const w = a > 0.002 ? Math.max(baseW, dist * tanHalf * 2 / H * pxW) * 0.5 : 0;   // zero width where invisible (no stray depth)
-      this.pos.set([p.x - S.x * w, p.y - S.y * w, p.z - S.z * w, p.x + S.x * w, p.y + S.y * w, p.z + S.z * w], i * 6); this.al[2 * i] = this.al[2 * i + 1] = a; }
+    for (let i = 0; i < this.n; i++) { 
+      const k = Math.min(i, n - 1); const p = pts[k]?.p; 
+      if (!p || !isFinite(p.x) || !isFinite(p.y) || !isFinite(p.z)) continue;
+      const pNext = pts[Math.min(k + 1, n - 1)]?.p, pPrev = pts[Math.max(k - 1, 0)]?.p;
+      if (!pNext || !pPrev) continue;
+      T.subVectors(pNext, pPrev); Vv.subVectors(camPos, p); const dist = Vv.length();
+      if (!isFinite(dist) || dist < 0.001) continue;
+      S.crossVectors(T, Vv).normalize(); 
+      if (!isFinite(S.x)) continue;
+      const a = i < n ? (pts[k]?.a ?? 0) : 0; const w = a > 0.002 ? Math.max(baseW, dist * tanHalf * 2 / H * pxW) * 0.5 : 0;
+      this.pos.set([p.x - S.x * w, p.y - S.y * w, p.z - S.z * w, p.x + S.x * w, p.y + S.y * w, p.z + S.z * w], i * 6); 
+      this.al[2 * i] = this.al[2 * i + 1] = a; 
+    }
     this.mesh.geometry.attributes.position.needsUpdate = true; this.mesh.geometry.attributes.al.needsUpdate = true; }
   hide() { this.mesh.visible = false; }
 }
-const streaks = Array.from({ length: 40 }, () => new Ribbon(24, new THREE.Color(0.5, 1.6, 2.8), inside));
-const STREAK_BASE = (() => { const r = rng(64); return streaks.map(() => ({ p: INSIDE.clone().add(V3((r() - 0.5) * 3.2, (r() - 0.5) * 1.8, -2.2 + r() * 2.4)), ph: r(), sp: 0.4 + r() * 0.5 })); })();
+const waterRibbons = Array.from({ length: 20 }, () => new Ribbon(30, new THREE.Color(0.3, 0.6, 1.0), mine));
+const cableRibbon = new Ribbon(50, new THREE.Color(0.4, 0.3, 0.2), surface);
+const descentRibbon = new Ribbon(60, new THREE.Color(0.8, 0.7, 0.5), surface);
 
 /* =====================================================================================
-   SHOTS  >>> REPLACE the shot library and PLAN with the video's own camera.
-   A shot: set, keys [[u, cameraPos, lookAt], ...] with u = 0..1 across the shot (eased), fov [start, end],
-   focus point (or [[u, point], ...]), K = depth-of-field strength, maxB = max blur px at 1080p,
-   shake (m), exp (exposure), mb (motion-blur sub-frames, 1 = off), near/far clip.
-   PLAN puts shots on the voice: at [line, word] = cut there (a few frames before the word is said).
-   ===================================================================================== */
-const h = (x, y, z) => hp(x, y, z), io = (x, y, z) => INSIDE.clone().add(V3(x, y, z));
+   SHOTS — PLANNED FROM VOICE LINES
+===================================================================================== */
+const hp = (x, y, z) => V3(x, y, z); // surface world
+const hm = (x, y, z) => V3(x, y + MINE_Y, z); // mine world
+const hc = (x, y, z) => V3(x, y + CAPSULE_Y, z); // capsule world
+
 const LIB = {
-  wide:    { set: 'room', keys: [[0, h(1.7, 0.95, 2.4), h(-0.05, 0.12, 0)], [1, h(1.2, 0.7, 1.7), h(-0.05, 0.12, 0)]], fov: [34, 32], focus: h(-0.05, 0.12, 0), K: 6, maxB: 18, shake: 0.004 },
-  close:   { set: 'room', keys: [[0, h(0.5, 0.24, 0.6), h(-0.02, 0.12, -0.02)], [1, h(0.34, 0.2, 0.45), h(-0.02, 0.11, -0.02)]], fov: [30, 28], focus: [[0, h(-0.14, 0.05, 0.08)], [0.55, h(0.05, 0.14, -0.05)]], K: 9, maxB: 20, shake: 0.003 },
-  slide:   { set: 'room', keys: [[0, h(-0.35, 0.36, 0.95), h(-0.02, 0.1, 0)], [1, h(0.45, 0.3, 0.85), h(-0.02, 0.1, 0)]], fov: [32, 32], focus: h(-0.02, 0.12, 0), K: 7, maxB: 18, shake: 0.003 },
-  inside:  { set: 'inside', keys: [[0, io(0.4, 0.12, 1.25), io(0, 0, -0.1)], [1, io(0.1, 0.05, 0.7), io(0, 0, -0.1)]], fov: [38, 36], focus: io(0, 0, -0.1), K: 6, maxB: 20, shake: 0.002, near: 0.01, far: 12 },
-  orbit:   { set: 'inside', keys: [[0, io(-0.7, 0.3, 1.0), io(0, 0, -0.3)], [0.5, io(0, 0.4, 1.2), io(0, 0, -0.3)], [1, io(0.7, 0.25, 1.0), io(0, 0, -0.3)]], fov: [40, 40], focus: io(0, 0, -0.3), K: 5, maxB: 18, shake: 0.002, near: 0.01, far: 12 },
-  pullout: { set: 'room', keys: [[0, h(0.8, 0.45, 1.2), h(-0.05, 0.12, 0)], [1, h(1.9, 1.05, 2.6), h(-0.05, 0.2, 0)]], fov: [32, 34], focus: h(-0.05, 0.12, 0), K: 5, maxB: 16, shake: 0.003 },
+  // Surface shots
+  surf_wide:    { set: 'surface', keys: [[0, hp(-25, 8, 15), hp(0, 5, 0)], [1, hp(-20, 6, 10), hp(0, 3, 0)]], fov: [38, 36], focus: hp(0, 5, 0), K: 5, maxB: 16, shake: 0.003 },
+  surf_derrick: { set: 'surface', keys: [[0, hp(-8, 18, 8), hp(0, 15, 0)], [1, hp(-5, 22, 5), hp(0, 20, 0)]], fov: [34, 30], focus: hp(0, 20, 0), K: 7, maxB: 18, shake: 0.002 },
+  surf_borehole:{ set: 'surface', keys: [[0, hp(-1, 0.5, 1.5), hp(0, 0.3, 0)], [1, hp(-0.5, 0.4, 1.2), hp(0, 0.2, 0)]], fov: [28, 26], focus: hp(0, 0.3, 0), K: 10, maxB: 22, shake: 0.001, near: 0.01 },
+  surf_capsule_prep: { set: 'surface', keys: [[0, hp(-3, 1.5, 2), hp(0, 1, 0)], [1, hp(-2, 1.2, 1.5), hp(0, 0.8, 0)]], fov: [32, 30], focus: hp(0, 1, 0), K: 8, maxB: 20, shake: 0.002 },
+  surf_night:   { set: 'surface', keys: [[0, hp(-30, 12, -10), hp(0, 5, 0)], [1, hp(-25, 10, -8), hp(0, 4, 0)]], fov: [40, 38], focus: hp(0, 5, 0), K: 4, maxB: 14, shake: 0.004 },
+
+  // Mine shots
+  mine_flooded: { set: 'mine', keys: [[0, hm(-3, 0.5, -10), hm(0, 0, -8)], [1, hm(-2, 0.3, -8), hm(0, 0, -6)]], fov: [36, 34], focus: hm(0, 0, -8), K: 6, maxB: 18, shake: 0.002, near: 0.02 },
+  mine_miners:  { set: 'mine', keys: [[0, hm(-2.5, 0.8, 5), hm(0, 0.5, 8)], [1, hm(-1.5, 0.6, 8), hm(0, 0.4, 10)]], fov: [34, 32], focus: hm(0, 0.5, 8), K: 8, maxB: 20, shake: 0.002, near: 0.02 },
+  mine_water:   { set: 'mine', keys: [[0, hm(0, 0.2, 0), hm(0, 0.1, 3)], [1, hm(0, 0.5, 0), hm(0, 0.3, 4)]], fov: [30, 28], focus: hm(0, 0.2, 2), K: 9, maxB: 22, shake: 0.001, near: 0.01 },
+  mine_pillar:  { set: 'mine', keys: [[0, hm(-1.8, 1.2, -5), hm(-1, 1, -3)], [1, hm(-1.5, 1, -3), hm(-0.8, 0.8, -1)]], fov: [32, 30], focus: hm(-1, 1, -3), K: 7, maxB: 20, shake: 0.002 },
+
+  // Capsule descent
+  cap_descend:  { set: 'surface', keys: [[0, hp(0, 8, 2), hp(0, 0, 0)], [1, hp(0, -50, 2), hp(0, -60, 0)]], fov: [36, 40], focus: hp(0, -20, 0), K: 5, maxB: 16, shake: 0.003 },
+  cap_inside:   { set: 'capsule', keys: [[0, hc(0, 1.0, 0.4), hc(0, 1.0, 0)], [1, hc(0, 1.0, 0.3), hc(0, 1.0, -0.1)]], fov: [55, 52], focus: hc(0, 1.0, 0), K: 12, maxB: 24, shake: 0.001, near: 0.005, far: 5 },
+  cap_hatch:    { set: 'capsule', keys: [[0, hc(0, 2.0, 0.3), hc(0, 2.0, 0)], [1, hc(0, 2.05, 0.25), hc(0, 2.05, 0)]], fov: [50, 48], focus: hc(0, 2.05, 0), K: 14, maxB: 26, shake: 0.001, near: 0.005 },
+
+  // Rescue
+  mine_rescue:  { set: 'mine', keys: [[0, hm(-2, 0.5, 2), hm(0, 0.3, 3)], [1, hm(-1, 0.4, 4), hm(0, 0.2, 5)]], fov: [34, 32], focus: hm(0, 0.3, 3), K: 8, maxB: 20, shake: 0.002 },
+  mine_gill:    { set: 'mine', keys: [[0, hm(-1.5, 0.8, 0), hm(0, 0.5, 1)], [1, hm(-1, 0.6, 1), hm(0, 0.4, 2)]], fov: [32, 30], focus: hm(0, 0.5, 1), K: 9, maxB: 22, shake: 0.002 },
+  surf_pullup:  { set: 'surface', keys: [[0, hp(-5, 5, 3), hp(0, 3, 0)], [1, hp(-4, 8, 2), hp(0, 5, 0)]], fov: [34, 32], focus: hp(0, 3, 0), K: 7, maxB: 18, shake: 0.003 },
+  surf_reunion: { set: 'surface', keys: [[0, hp(-3, 1.5, 2), hp(0, 1, 0)], [1, hp(-2, 1.2, 1.5), hp(0, 0.8, 0)]], fov: [30, 28], focus: hp(0, 1, 0), K: 10, maxB: 22, shake: 0.002 },
+  final_wide:   { set: 'surface', keys: [[0, hp(-40, 15, 10), hp(0, 5, 0)], [1, hp(-35, 12, 8), hp(0, 4, 0)]], fov: [38, 36], focus: hp(0, 5, 0), K: 4, maxB: 14, shake: 0.004 },
 };
+
 let SHOTS = [], TAGS = [];
 function buildShots() {
-  // Starter plan: one shot per line, cycling through the library, the last line on the pull-out.
-  // For a real video write it out, e.g. [{ at: [0, 0], ...LIB.wide }, { at: WF('magnetron'), ...LIB.close }, ...]
-  const order = ['wide', 'close', 'inside', 'orbit', 'slide', 'close', 'inside'];
-  const PLAN = LINES.map((_, li) => ({ at: [li, 0], ...LIB[li === NL - 1 && NL > 1 ? 'pullout' : order[li % order.length]] }));
-  SHOTS = PLAN.map((p, i) => ({ name: `s${i}`, near: 0.02, far: 16, exp: 1.0, mb: 1, ...p, t0: i === 0 ? 0 : WT(p.at[0], p.at[1]) - 0.12 }));
+  // Manual shot plan aligned to script lines (12 lines)
+  const PLAN = [
+    // Line 0: तेरह नवंबर उन्नीस सौ नवासी, बंगाल की महावीर कोयला खदान
+    { at: [0, 0], ...LIB.surf_night, name: 'night_title', exp: 0.9 },
+    // Line 1: अचानक दीवार टूटी और तीन सौ तीस फीट नीचे पैंसठ मजदूर फंस गए
+    { at: WF('दीवार'), ...LIB.mine_flooded, name: 'wall_break', exp: 1.0 },
+    { at: WF('फीट'), ...LIB.mine_miners, name: 'miners_trapped', exp: 1.0 },
+    // Line 2: मुख्य लिफ्ट डूब चुकी थी और पानी तेजी से बढ़ रहा था
+    { at: WF('लिफ्ट'), ...LIB.mine_water, name: 'lift_flooded', exp: 1.05 },
+    { at: WF('बढ़'), ...LIB.mine_pillar, name: 'water_rising', exp: 1.05 },
+    // Line 3: आखिर बिना लिफ्ट के पैंसठ लोगों को जिंदा कैसे निकाला गया?
+    { at: WF('कैसे'), ...LIB.surf_wide, name: 'question_shot', exp: 0.95 },
+    // Line 4: तब इंजीनियर जसवंत सिंह गिल ने एक अनोखा प्लान बनाया
+    { at: WF('इंजीनियर'), ...LIB.surf_derrick, name: 'gill_plan', exp: 1.0 },
+    // Line 5: ऊपर से चट्टान खोदकर बाईस इंच चौड़ा बोरहोल नीचे उतारा गया
+    { at: WF('चट्टान'), ...LIB.surf_borehole, name: 'drilling', exp: 1.1 },
+    { at: WF('बोरहोल'), ...LIB.cap_descend, name: 'borehole_down', exp: 1.1 },
+    // Line 6: पर इतनी तंग जगह में सिर्फ रस्सी से खींचना नामुमकिन था
+    { at: WF('तंग'), ...LIB.cap_inside, name: 'tight_space', exp: 1.15 },
+    // Line 7: इसलिए सात फीट लंबा एक स्टील कैप्सूल रातोंरात तैयार किया गया
+    { at: WF('कैप्सूल'), ...LIB.surf_capsule_prep, name: 'capsule_build', exp: 1.0 },
+    { at: WF('तैयार'), ...LIB.cap_hatch, name: 'hatch_detail', exp: 1.15 },
+    // Line 8: सोलह नवंबर की रात ढाई बजे गिल ने खुद नीचे जाने की ठानी
+    { at: WF('रात'), ...LIB.surf_night, name: 'night_2am', exp: 0.9 },
+    { at: WF('नीचे'), ...LIB.cap_descend, name: 'gill_descends', exp: 1.1 },
+    // Line 9: धंसती चट्टानों के बीच उन्होंने अंधेरे में घबराए मजदूरों को संभाला
+    { at: WF('चट्टानों'), ...LIB.mine_gill, name: 'gill_calms', exp: 1.05 },
+    { at: WF('संभाला'), ...LIB.mine_miners, name: 'miners_calm', exp: 1.05 },
+    // Line 10: छह घंटे के ऑपरेशन में एक एक कर सभी पैंसठ मजदूर ऊपर आए
+    { at: WF('ऑपरेशन'), ...LIB.mine_rescue, name: 'rescue_op', exp: 1.05 },
+    { at: WF('ऊपर'), ...LIB.surf_pullup, name: 'pulling_up', exp: 1.1 },
+    // Line 11: इंजीनियर जसवंत सिंह गिल सबसे आखिर में निकले और सभी सुरक्षित बचे
+    { at: WF('आखिर'), ...LIB.surf_reunion, name: 'gill_last', exp: 1.05 },
+    { at: WF('बचे'), ...LIB.final_wide, name: 'all_safe', exp: 1.0 },
+  ];
+
+  SHOTS = PLAN.map((p, i) => ({ name: `s${i}`, near: 0.02, far: 100, exp: p.exp || 1.0, mb: 1, ...p, t0: i === 0 ? 0 : WT(p.at[0], p.at[1]) - 0.12 }));
   SHOTS.forEach((s, i) => (s.t1 = i < SHOTS.length - 1 ? SHOTS[i + 1].t0 : CFG.duration + 0.01));
-  // corner labels: name things the moment they appear, and say when sizes or speeds are not real
-  const ins = SHOTS.find(s => s.set === 'inside'), cl = SHOTS.find(s => s.set === 'room' && s !== SHOTS[0]);
-  if (cl) TAGS.push({ lines: ['THE HERO OBJECT', 'REPLACE THIS LABEL'], t0: cl.t0 + 0.4, t1: cl.t1 - 0.2 });
-  if (ins) TAGS.push({ lines: ['THE INSIDE VIEW', 'SHOWN ABOUT 1,000 TIMES BIGGER'], t0: ins.t0 + 0.4, t1: ins.t1 - 0.2 });
+
+  // TAGS - corner labels for honesty and naming
+  TAGS = [
+    { lines: ['MAHAVIR COLLIERY', 'RANIGANJ, WEST BENGAL'], t0: SHOTS[0].t0 + 0.5, t1: SHOTS[0].t1 - 0.3 },
+    { lines: ['330 FT BELOW SURFACE', '100.6 METRES'], t0: SHOTS[2].t0 + 0.4, t1: SHOTS[2].t1 - 0.2 },
+    { lines: ['22-INCH BOREHOLE', '0.559 M DIAMETER'], t0: SHOTS[6].t0 + 0.4, t1: SHOTS[6].t1 - 0.2 },
+    { lines: ['7-FT STEEL CAPSULE', '2.13 M × 0.53 M OD'], t0: SHOTS[9].t0 + 0.4, t1: SHOTS[9].t1 - 0.2 },
+    { lines: ['ENGINEER JASWANT SINGH GILL', 'DESCENDED PERSONALLY'], t0: SHOTS[12].t0 + 0.4, t1: SHOTS[12].t1 - 0.2 },
+    { lines: ['ALL 65 MINERS RESCUED', 'ZERO CASUALTIES'], t0: SHOTS[16].t0 + 0.4, t1: SHOTS[16].t1 - 0.2 },
+    { lines: ['SHOWN IN REAL TIME', 'CAPSULE DESCENT: ~20 MINUTES'], t0: SHOTS[13].t0 + 0.4, t1: SHOTS[13].t1 - 0.2 },
+  ];
 }
 const shotAt = t => SHOTS.find(s => t >= s.t0 && t < s.t1) || SHOTS[SHOTS.length - 1];
 function camAt(shot, t) {
@@ -334,8 +827,9 @@ function camAt(shot, t) {
   const s = k2 === k1 ? 0 : clamp01((u - k1[0]) / (k2[0] - k1[0]));
   const cr = (a, b, c, d) => { const s2 = s * s, s3 = s2 * s; return b.clone().multiplyScalar(2).add(c.clone().sub(a).multiplyScalar(s)).add(a.clone().multiplyScalar(2).sub(b.clone().multiplyScalar(5)).add(c.clone().multiplyScalar(4)).sub(d).multiplyScalar(s2)).add(b.clone().multiplyScalar(3).sub(a).sub(c.clone().multiplyScalar(3)).add(d).multiplyScalar(s3)).multiplyScalar(0.5); };
   const pos = cr(k0[1], k1[1], k2[1], k3[1]), look = cr(k0[2], k1[2], k2[2], k3[2]);
-  const n = (f, o) => (fbm(t * f + o, o * 3.1, 2) - 0.5);    // slow handheld drift (low frequency: motion blur would ghost a fast jitter)
-  pos.add(V3(n(0.55, 1), n(0.6, 7), n(0.5, 13)).multiplyScalar(shot.shake * 2)); look.add(V3(n(0.4, 21), n(0.45, 27), n(0.4, 33)).multiplyScalar(shot.shake * 1.2));
+  const n = (f, o) => (fbm(t * f + o, o * 3.1, 2) - 0.5);
+  pos.add(V3(n(0.55, 1), n(0.6, 7), n(0.5, 13)).multiplyScalar(shot.shake * 2));
+  look.add(V3(n(0.4, 21), n(0.45, 27), n(0.4, 33)).multiplyScalar(shot.shake * 1.2));
   return { pos, look, fov: lerp(shot.fov[0], shot.fov[1], u) };
 }
 function focusDist(shot, t, c) { const f = shot.focus; if (f.isVector3) return c.pos.distanceTo(f);
@@ -343,16 +837,16 @@ function focusDist(shot, t, c) { const f = shot.focus; if (f.isVector3) return c
   const a = c.pos.distanceTo(f[i][1]), b = c.pos.distanceTo(f[Math.min(i + 1, f.length - 1)][1]); const s = f.length > 1 ? sstep(f[i][0], f[Math.min(i + 1, f.length - 1)][0] + 1e-6, u) : 0; return lerp(a, b, s); }
 
 /* =====================================================================================
-   POST: scene -> air (sun shafts; add your own volumes here) -> DOF -> bloom -> ACES grade
-   ===================================================================================== */
+   POST PROCESSING (same as starter)
+===================================================================================== */
 const rtOpts = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
 const sceneRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }); sceneRT.depthTexture = new THREE.DepthTexture(W, H);
 const rtA = new THREE.WebGLRenderTarget(W, H, rtOpts), rtB = new THREE.WebGLRenderTarget(W, H, rtOpts), rtHalf = new THREE.WebGLRenderTarget(W / 2, H / 2, rtOpts);
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const DEPTH_GLSL = 'uniform sampler2D tDepth; uniform float uNear, uFar; float linZ(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }';
 const airMat = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, depthWrite: false,
-  uniforms: { tColor: { value: null }, tDepth: { value: null }, uNear: { value: 0.02 }, uFar: { value: 16 }, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
-    uSunCol: { value: new THREE.Color(1.0, 0.86, 0.68) }, uBeam: { value: 0.02 }, uTime: { value: 0 }, ...BU },
+  uniforms: { tColor: { value: null }, tDepth: { value: null }, uNear: { value: 0.02 }, uFar: { value: 100 }, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
+    uSunCol: { value: new THREE.Color(1.0, 0.86, 0.68) }, uBeam: { value: 0.0 }, uTime: { value: 0 }, ...BU },
   fragmentShader: `uniform sampler2D tColor; uniform mat4 uInvProj, uCamWorld; uniform vec3 uCamPos, uSunCol; uniform float uBeam, uTime; varying vec2 vUv;
     ${DEPTH_GLSL} ${BEAM_GLSL}
     float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -362,13 +856,13 @@ const airMat = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, de
     void main(){
       vec4 vp = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vec3 dv = normalize(vp.xyz / vp.w); vec3 rd = normalize(mat3(uCamWorld) * dv); vec3 ro = uCamPos;
       float dist = linZ(vUv) / max(1e-4, -dv.z);
-      vec3 col = texture2D(tColor, vUv).rgb; col = clamp(col, 0.0, 200.0);   // clamp: one NaN/inf pixel would spread through bloom
-      if (uBeam > 0.0) { float tmax = min(dist, 7.0), dt = tmax / 26.0, jit = h12(gl_FragCoord.xy + fract(uTime * 7.3) * 100.0), acc = 0.0;
+      vec3 col = texture2D(tColor, vUv).rgb; col = clamp(col, 0.0, 200.0);
+      if (uBeam > 0.0) { float tmax = min(dist, 50.0), dt = tmax / 26.0, jit = h12(gl_FragCoord.xy + fract(uTime * 7.3) * 100.0), acc = 0.0;
         for (int i = 0; i < 26; i++) { vec3 p = ro + rd * ((float(i) + jit) * dt); if (p.x < uWinX) break; acc += litWin(p) * (0.55 + 0.9 * n3(p * 4.0 + vec3(0.0, uTime * 0.05, 0.0))); }
         float ph = 0.35 + 1.8 * pow(clamp(dot(rd, uSunDir), 0.0, 1.0), 6.0); col += uSunCol * uBeam * acc * dt * ph; }
       gl_FragColor = vec4(col, 1.0); }` });
 const dofHalfMat = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, depthWrite: false,
-  uniforms: { tColor: { value: null }, tDepth: { value: null }, uNear: { value: 0.02 }, uFar: { value: 16 }, uFocus: { value: 2 }, uK: { value: 10 }, uMax: { value: 20 }, uTexel: { value: new THREE.Vector2(1 / W, 1 / H) } },
+  uniforms: { tColor: { value: null }, tDepth: { value: null }, uNear: { value: 0.02 }, uFar: { value: 100 }, uFocus: { value: 2 }, uK: { value: 10 }, uMax: { value: 20 }, uTexel: { value: new THREE.Vector2(1 / W, 1 / H) } },
   fragmentShader: `uniform sampler2D tColor; uniform float uFocus, uK, uMax; uniform vec2 uTexel; varying vec2 vUv; ${DEPTH_GLSL}
     float coc(float z){ return min(uK * abs(1.0 / uFocus - 1.0 / max(z, 1e-3)), uMax); }
     void main(){ float zc = linZ(vUv), cc = coc(zc); vec3 acc = texture2D(tColor, vUv).rgb; float tot = 1.0, nearMax = 0.0;
@@ -377,7 +871,7 @@ const dofHalfMat = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false
         acc += texture2D(tColor, uv).rgb * w; tot += w; if (zs < zc) nearMax = max(nearMax, w * cs); }
       gl_FragColor = vec4(acc / tot, max(cc, nearMax)); }` });
 const dofMixMat = new THREE.ShaderMaterial({ vertexShader: VS, depthTest: false, depthWrite: false,
-  uniforms: { tColor: { value: null }, tHalf: { value: null }, tDepth: { value: null }, uNear: { value: 0.02 }, uFar: { value: 16 }, uFocus: { value: 2 }, uK: { value: 10 }, uMax: { value: 20 } },
+  uniforms: { tColor: { value: null }, tHalf: { value: null }, tDepth: { value: null }, uNear: { value: 0.02 }, uFar: { value: 100 }, uFocus: { value: 2 }, uK: { value: 10 }, uMax: { value: 20 } },
   fragmentShader: `uniform sampler2D tColor, tHalf; uniform float uFocus, uK, uMax; varying vec2 vUv; ${DEPTH_GLSL}
     void main(){ vec3 s = texture2D(tColor, vUv).rgb; vec4 b = texture2D(tHalf, vUv); float cc = min(uK * abs(1.0 / uFocus - 1.0 / max(linZ(vUv), 1e-3)), uMax);
       gl_FragColor = vec4(mix(s, b.rgb, smoothstep(0.7, 2.6, max(cc, b.a))), 1.0); }` });
@@ -405,36 +899,189 @@ function setSize(s) { W = Math.round(CFG.width * s); H = Math.round(CFG.height *
 function pass(mat, target) { fsq.material = mat; renderer.setRenderTarget(target); fsq.render(renderer); }
 
 /* =====================================================================================
-   FRAME UPDATE: set the camera, pick the set and its lights, animate everything from t only
-   ===================================================================================== */
-let lastShot = null, curFocus = 2, curK = 10, curMax = 20, exposure = 1, ENV_ROOM = null, ENV_IN = null;
+   ANIMATION STATE + UPDATE
+===================================================================================== */
+let lastShot = null, curFocus = 2, curK = 10, curMax = 20, exposure = 1, ENV_SURF = null, ENV_MINE = null, ENV_CAP = null;
 const dummy = new THREE.Object3D();
+
+// Capsule descent animation
+let capsuleY = 10; // start at surface level (relative to derrick)
+let capsuleTargetY = MINE_Y + 1.5; // just above mine floor
+let capsuleDescendStart = -1;
+let capsuleDescendDur = 800; // seconds in video time (compressed)
+
+// Water rise in mine
+let waterLevel = -1.0; // starts at floor level
+let waterRiseStart = -1;
+
+// Miner rescue animation
+let rescuedMiners = [];
+
 function update(t) {
-  const shot = shotAt(t), set = shot.set;
+  try {
+    const shot = shotAt(t), set = shot.set;
   const c = camAt(shot, t); const dbg = Q.get('cam');
   if (dbg) { const a = dbg.split(',').map(Number); c.pos.set(a[0], a[1], a[2]); c.look.set(a[3], a[4], a[5]); if (a[6]) c.fov = a[6]; }
   camera.position.copy(c.pos); camera.up.set(0, 1, 0); camera.lookAt(c.look); camera.fov = c.fov; camera.near = shot.near; camera.far = shot.far; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
   curFocus = focusDist(shot, t, c); curK = shot.K; curMax = shot.maxB * W / 1920; exposure = shot.exp;
+
   // ---- which set, which lights ----
-  const inRoom = set === 'room';
-  room.visible = inRoom; inside.visible = !inRoom;
+  const inSurface = set === 'surface';
+  const inMine = set === 'mine';
+  const inCapsule = set === 'capsule';
+  surface.visible = inSurface; mine.visible = inMine; capsule.visible = inCapsule;
   if (shot !== lastShot) { renderer.shadowMap.needsUpdate = true; lastShot = shot; }
-  sun.visible = hemi.visible = inRoom; insideKey.visible = insideRim.visible = !inRoom;
-  scene.environment = inRoom ? ENV_ROOM : ENV_IN; scene.environmentIntensity = inRoom ? 1.0 : 0.6;
-  airMat.uniforms.uBeam.value = inRoom ? 0.02 : 0; dust.visible = inRoom;
-  // ---- inside world ----
-  if (!inRoom) {
-    PARTS.forEach((p, i) => { dummy.position.copy(INSIDE).add(p.p).add(V3(Math.sin(t * 0.5 + p.ph), Math.sin(t * 0.4 + p.ph * 1.3), Math.cos(t * 0.45 + p.ph * 0.7)).multiplyScalar(0.03));
-      dummy.scale.setScalar(p.s); dummy.updateMatrix(); parts.setMatrixAt(i, dummy.matrix); });
-    parts.instanceMatrix.needsUpdate = true;
-    streaks.forEach((rb, j) => { const b = STREAK_BASE[j], head = ((t * b.sp + b.ph) % 1.4) - 0.2, pts = [];
-      for (let k = 0; k < 24; k++) { const s = head - 0.35 + 0.35 * k / 23; pts.push({ p: b.p.clone().add(V3(-1.6 + s * 3.2, 0.04 * Math.sin(s * 9 + j), 0)), a: (k / 23) ** 2 * sstep(-0.2, 0.0, s) * (1 - sstep(0.9, 1.2, s)) * 0.8 }); }
-      rb.update(pts, camera, 0.002, 2.4); });
-  } else streaks.forEach(rb => rb.hide());
-  insideBg.material.uniforms.uTime.value = t;
+  sun.visible = inSurface; hemi.visible = inSurface || inMine; mineHemi.visible = inMine;
+  scene.environment = inSurface ? ENV_SURF : inMine ? ENV_MINE : ENV_CAP;
+  scene.environmentIntensity = inSurface ? 1.0 : inMine ? 0.3 : 0.5;
+  airMat.uniforms.uBeam.value = inSurface ? 0.03 : 0; dust.visible = inSurface;
+
+  // ---- Capsule descent animation ----
+  // Triggered when shot "gill_descends" starts (around line 8 word "नीचे")
+  const gillDescendShot = SHOTS.find(s => s.name === 'gill_descends');
+  if (gillDescendShot && t >= gillDescendShot.t0 && capsuleDescendStart < 0) {
+    capsuleDescendStart = t;
+  }
+  if (capsuleDescendStart >= 0) {
+    const elapsed = t - capsuleDescendStart;
+    const progress = Math.min(1, elapsed / 20); // 20s of video time for descent
+    const targetY = capsuleTargetY - MINE_Y;
+    capsuleY = isFinite(targetY) ? lerp(10, targetY, easeIO(progress)) : 10;
+    capsule.position.y = isFinite(capsuleY) ? capsuleY : 10;
+    // Add to descent ribbon
+    const pts = [];
+    for (let i = 0; i < 60; i++) {
+      const py = lerp(10, capsuleY, i / 59);
+      pts.push({ p: V3(0, py, 0), a: sstep(0, 0.1, i / 59) * (1 - sstep(0.95, 1, i / 59)) * 0.6 });
+    }
+    descentRibbon.update(pts, camera, 0.05, 3);
+
+    if (progress >= 1) {
+      capsuleDescendStart = -2; // done
+      capsuleAtBottom = true;
+      waterRiseStart = t;
+    }
+  } else if (capsuleDescendStart === -2) {
+    descentRibbon.hide();
+  }
+
+  // ---- Water rising in mine ----
+  if (waterRiseStart >= 0) {
+    const elapsed = t - waterRiseStart;
+    // Water rises from floor to ceiling over ~6 hours real = compressed to ~30s video
+    const riseProgress = Math.min(1, elapsed / 30);
+    waterLevel = isFinite(riseProgress) ? lerp(-1.0, 1.0, easeIO(riseProgress)) : -1.0;
+    // Update water mesh
+    mine.children.forEach(obj => {
+      if (obj.userData && isFinite(obj.userData.baseY) && isFinite(obj.userData.maxY)) {
+        obj.position.y = obj.userData.baseY + (obj.userData.maxY - obj.userData.baseY) * riseProgress;
+      }
+    });
+    // Animate debris
+    mine.children.forEach(obj => {
+      if (obj.userData && obj.userData.phase !== undefined) {
+        obj.position.y += Math.sin(t * obj.userData.speed + obj.userData.phase) * obj.userData.amp;
+      }
+    });
+    // Water ribbons (streams from cracks)
+    waterRibbons.forEach((rb, j) => {
+      const active = riseProgress > 0.2;
+      rb.mesh.visible = active;
+      if (active) {
+        const pts = [];
+        for (let k = 0; k < 30; k++) {
+          const py = -1.0 + (isFinite(waterLevel) ? waterLevel : -1.0) * 0.5 + (k / 29) * 0.5;
+          if (isFinite(py)) pts.push({ p: V3((j - 10) * 0.3, py, -10 + j * 2), a: sstep(0, 0.3, k / 29) * 0.5 });
+        }
+        rb.update(pts, camera, 0.02, 2);
+      } else rb.hide();
+    });
+  }
+
+  // ---- Debris animation in mine water ----
+  mine.children.forEach(obj => {
+    if (obj.userData && obj.userData.isDebris) {
+      obj.children.forEach(dm => {
+        if (dm.userData && isFinite(dm.userData.phase) && isFinite(dm.userData.amp) && isFinite(dm.userData.speed)) {
+          const dy = Math.sin(t * dm.userData.speed + dm.userData.phase) * dm.userData.amp;
+          if (isFinite(dy)) dm.position.y += dy;
+        }
+      });
+    }
+  });
+
+  // ---- Miner rescue animation ----
+  // Starts when "rescue_op" shot begins
+  const rescueShot = SHOTS.find(s => s.name === 'rescue_op');
+  if (rescueShot && t >= rescueShot.t0) {
+    const rescueProgress = Math.min(1, (t - rescueShot.t0) / Math.max(0.001, rescueShot.t1 - rescueShot.t0));
+    const targetRescued = Math.floor(65 * rescueProgress);
+    miners.forEach((m, i) => {
+      if (i < targetRescued && m.userData.state === 'waiting') {
+        m.userData.state = 'rescued';
+        m.userData.rescueStart = t;
+        rescuedMiners.push(m);
+      }
+      if (m.userData.state === 'rescued' && isFinite(m.userData.rescueStart)) {
+        const rElapsed = t - m.userData.rescueStart;
+        // Move up through borehole
+        const riseProg = Math.min(1, rElapsed / 8);
+        const newY = MINE_Y - 1.0 + (100.6 + 10) * riseProg;
+        if (isFinite(newY)) m.position.y = newY;
+        // Fade out when reaching surface
+        if (riseProg > 0.9) {
+          m.traverse(o => { if (o.material && isFinite(riseProg)) { o.material.opacity = 1 - (riseProg - 0.9) * 10; o.material.transparent = true; } });
+        }
+      }
+    });
+  }
+
+  // ---- Cable ribbon (connecting capsule to surface) ----
+  if (inSurface || inMine) {
+    const pts = [];
+    const cY = isFinite(capsuleY) ? capsuleY : 10;
+    for (let i = 0; i < 50; i++) {
+      const py = lerp(10, cY, i / 49);
+      if (isFinite(py)) pts.push({ p: V3(0, py, 0), a: 0.8 });
+    }
+    cableRibbon.update(pts, camera, 0.03, 2);
+  } else cableRibbon.hide();
+
+  // ---- Miner subtle animations (breathing, slight movement) ----
+  miners.forEach(m => {
+    if (m.userData.state === 'waiting' && isFinite(m.userData.phase)) {
+      const b = Math.sin(t * 0.5 + m.userData.phase) * 0.005;
+      if (isFinite(b)) m.position.y += b;
+      const ry = Math.sin(t * 0.1 + m.userData.phase) * 0.05;
+      if (isFinite(ry)) m.rotation.y = ry;
+    }
+  });
+
+  // ---- Capsule interior ----
+  if (inCapsule) {
+    // Gill subtle breathing
+    const gy = CAPSULE_Y + 1.0 + Math.sin(t * 0.4) * 0.005;
+    if (isFinite(gy)) gill.position.y = gy;
+    // Hatch animation (opens when "hatch" shot)
+    capsule.children.forEach(obj => {
+      if (obj.userData && obj.userData.isHatch) {
+        const hatchShot = SHOTS.find(s => s.name === 'hatch_detail');
+        if (hatchShot && t >= hatchShot.t0 && t < hatchShot.t1) {
+          const u = (t - hatchShot.t0) / Math.max(0.001, hatchShot.t1 - hatchShot.t0);
+          if (isFinite(u)) obj.rotation.y = u * Math.PI / 2;
+        }
+      }
+    });
+  }
+
+  // ---- Update lights per shot ----
+  // (shadow map update already triggered on shot change)
+
+  // Uniforms
   dust.material.uniforms.uTime.value = t; dust.material.uniforms.uProj.value = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   airMat.uniforms.uTime.value = t; finalMat.uniforms.uTime.value = t; finalMat.uniforms.uFade.value = (1 - sstep(0, 0.35, t)) + sstep(CFG.duration - 0.55, CFG.duration, t);
-}
+} catch (e) { console.error('update error:', e); }
+
 function renderFrame() {
   renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
   const near = camera.near, far = camera.far;
@@ -449,23 +1096,24 @@ function renderFrame() {
 }
 
 /* =====================================================================================
-   CAPTIONS (word by word, current word highlighted, wraps to 2 rows) + TAGS (corner labels)
-   ===================================================================================== */
+   CAPTIONS + TAGS
+===================================================================================== */
 const CAP = { y: VERTICAL ? 0.70 : 0.885, size: VERTICAL ? 0.036 : 0.041, maxW: VERTICAL ? 0.86 : 0.8, hi: '#ffcf8a', tagBar: '#8fe3ff' };
 function captionAt(t) { if (!SEQ.length || t < SEQ[0].t0 - 0.15) return [-1, -1, false]; let cur = null; for (const s of SEQ) if (s.t0 - 0.15 <= t) cur = s;
+  if (!cur) return [-1, -1, false];
   const li = cur.li, inLine = SEQ.filter(s => s.li === li), last = inLine.at(-1), nxt = SEQ.find(s => s.li === li + 1);
   if (t > last.t1 + 0.6 && (!nxt || t < nxt.t0 - 0.15)) return [li, 99, li === LINES.length - 1 && t < last.t1 + 1.4];
   const said = inLine.filter(s => s.t0 - 0.05 <= t); return [li, said.length ? said.at(-1).k : -1, true]; }
 function wrapLine(words, maxW) { const sp = octx.measureText(' ').width, rows = [[]]; let w = 0;
   words.forEach((wd, k) => { const ww = octx.measureText(wd).width; if (rows.at(-1).length && w + sp + ww > maxW) { rows.push([]); w = 0; } rows.at(-1).push(k); w += (rows.at(-1).length > 1 ? sp : 0) + ww; }); return rows; }
 function tag(lines, t0, t1, t) { const a = sstep(t0, t0 + 0.4, t) * (1 - sstep(t1 - 0.4, t1, t)); if (a <= 0) return; const s = Math.round(Math.min(H, W * 0.5625) * 0.0175 * (VERTICAL ? 2.6 : 1));
-  octx.globalAlpha = a * 0.88; octx.font = `600 ${s}px Montserrat, "Segoe UI", sans-serif`; octx.fillStyle = '#fff'; octx.textBaseline = 'middle'; octx.shadowColor = 'rgba(0,0,0,0.5)'; octx.shadowBlur = 8;
+  octx.globalAlpha = a * 0.88; octx.font = `600 ${s}px "Noto Sans Devanagari", Montserrat, "Segoe UI", sans-serif`; octx.fillStyle = '#fff'; octx.textBaseline = 'middle'; octx.shadowColor = 'rgba(0,0,0,0.5)'; octx.shadowBlur = 8;
   const x0 = W * (VERTICAL ? 0.07 : 0.045), y0 = H * (VERTICAL ? 0.12 : 0.075);
   lines.forEach((l, i) => octx.fillText(l, x0, y0 + i * s * 1.6)); octx.fillStyle = CAP.tagBar; octx.fillRect(x0 - s * 0.9, y0 - s * 0.6, 3, s * (1.2 + 1.6 * (lines.length - 1)));
   octx.shadowColor = 'transparent'; octx.globalAlpha = 1; }
 function drawOverlay(t) {
   const [li, wi, show] = captionAt(t);
-  if (show && li >= 0) { const words = LINES[li], size = Math.round(Math.min(H, W * 0.5625) * CAP.size * (VERTICAL ? 2.7 : 1)); octx.font = `700 ${size}px Montserrat, "Segoe UI", sans-serif`; octx.textBaseline = 'middle';
+  if (show && li >= 0) { const words = LINES[li], size = Math.round(Math.min(H, W * 0.5625) * CAP.size * (VERTICAL ? 2.7 : 1)); octx.font = `700 ${size}px "Noto Sans Devanagari", Montserrat, "Segoe UI", sans-serif`; octx.textBaseline = 'middle';
     const rows = wrapLine(words, W * CAP.maxW), sp = octx.measureText(' ').width;
     rows.forEach((row, r) => { const widths = row.map(k => octx.measureText(words[k]).width), total = widths.reduce((a, b) => a + b, 0) + sp * (row.length - 1);
       let x = W / 2 - total / 2; const y = H * CAP.y - (rows.length - 1 - r) * size * 1.32;
@@ -477,49 +1125,69 @@ function drawOverlay(t) {
 }
 function drawFrame(t) {
   const shot = shotAt(t), mb = Q.get('mb') === '0' ? 1 : (shot.mb || 1);
-  for (let k = 0; k < mb; k++) { const tk = mb > 1 ? t + (k / (mb - 1) - 0.5) * 0.5 / CFG.fps : t; update(tk); renderFrame(); octx.globalAlpha = 1 / (k + 1); octx.drawImage(glc, 0, 0, W, H); }
-  octx.globalAlpha = 1; drawOverlay(t);
+  if (mb > 1) { const dt = 1 / CFG.fps / mb; for (let i = 0; i < mb; i++) { update(t - (mb - 1) * dt / 2 + i * dt); renderFrame(); } } else { update(t); renderFrame(); }
+  drawOverlay(t);
+  if (!RENDER) { document.getElementById('scrub').max = FRAMES - 1; document.getElementById('scrub').value = Math.round(t * CFG.fps); document.getElementById('tc').textContent = t.toFixed(2) + ' s'; }
 }
 
 /* =====================================================================================
-   INIT
-   ===================================================================================== */
-for (const w of [600, 700, 800]) { try { const f = new FontFace('Montserrat', `url(https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-${w}-normal.woff2)`, { weight: String(w) }); await f.load(); document.fonts.add(f); } catch (e) {} }
-{
-  const pm = new THREE.PMREMGenerator(renderer);
-  // room reflections from the room itself (captured twice so the second pass sees lit surfaces)
-  inside.visible = false; dust.visible = false;
-  const crt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }); const cc = new THREE.CubeCamera(0.05, 20, crt); cc.position.set(-0.3, 1.3, 0.8); cc.updateMatrixWorld(true);
-  renderer.shadowMap.needsUpdate = true; cc.update(renderer, scene); ENV_ROOM = pm.fromCubemap(crt.texture).texture; scene.environment = ENV_ROOM; renderer.shadowMap.needsUpdate = true; cc.update(renderer, scene); ENV_ROOM = pm.fromCubemap(crt.texture).texture;
-  // inside reflections from its glowing background
-  const ms = new THREE.Scene(); const bg = insideBg.clone(); bg.position.set(0, 0, 0); ms.add(bg); ENV_IN = pm.fromScene(ms, 0.02, 0.1, 20).texture;
-  inside.visible = true; dust.visible = true;
-}
-buildShots();
-setSize(parseFloat(Q.get('scale') || (RENDER ? '1' : '0.5')));
+   INIT: env captures, SFX, music, hooks
+===================================================================================== */
+const pm = new THREE.PMREMGenerator(renderer); pm.compileEquirectangularShader();
+// Surface env
+surface.visible = true; mine.visible = false; capsule.visible = false; renderer.shadowMap.needsUpdate = true;
+renderer.setRenderTarget(sceneRT); renderer.render(surface, camera);
+ENV_SURF = pm.fromScene(surface).texture;
+// Mine env
+surface.visible = false; mine.visible = true;
+renderer.setRenderTarget(sceneRT); renderer.render(mine, camera);
+ENV_MINE = pm.fromScene(mine).texture;
+// Capsule env
+mine.visible = false; capsule.visible = true;
+renderer.setRenderTarget(sceneRT); renderer.render(capsule, camera);
+ENV_CAP = pm.fromScene(capsule).texture;
+// Restore
+surface.visible = true; mine.visible = true; capsule.visible = true;
 
-// ---- sound design: events for engine/audio.mjs (types: whoosh, tick, pop, ding, hum, zap, roomtone, birds, wind, clunk, ... see references) ----
-const SFX = [];
-{ let segStart = 0;
-  SHOTS.forEach((s, i) => { if (i === 0) return; const prev = SHOTS[i - 1], change = prev.set !== s.set;
-    SFX.push({ t: s.t0 - (change ? 0.35 : 0.2), type: 'whoosh', dur: change ? 0.9 : 0.6, gain: change ? 0.2 : 0.07 });
-    if (change && prev.set === 'room') { SFX.push({ t: segStart, type: 'birds', dur: s.t0 - segStart, gain: 0.025 }); }
-    if (change && s.set === 'room') segStart = s.t0; });
-  if (SHOTS.at(-1).set === 'room') SFX.push({ t: segStart, type: 'birds', dur: CFG.duration - segStart, gain: 0.025 });
-  SFX.push({ t: 0, type: 'roomtone', dur: CFG.duration, gain: 0.05 });
-  TAGS.forEach(g => SFX.push({ t: g.t0 + 0.05, type: 'pop', gain: 0.08 })); }
-// ---- music: soft cinematic bed; motif notes land on line starts ----
-const motifNotes = [12, 15, 19, 17, 15, 19, 22, 19];
-window.__info = { fps: CFG.fps, frames: FRAMES, width: CFG.width, height: CFG.height, duration: CFG.duration, voiceOffset: CFG.voiceOffset, sfx: SFX,
-  music: { style: 'cinematic', key: 'D', from: 0, to: CFG.duration, gain: 0.08, motif: LINES.map((_, li) => [Math.max(0.2, LS(li) - 0.1), motifNotes[li % motifNotes.length]]) } };
-window.__frame = (i, type = 'image/jpeg', q = 0.95) => { drawFrame(i / CFG.fps); return out.toDataURL(type, q); };
-window.__dbg = { scene, camera, THREE, update, renderFrame, drawFrame, SHOTS, LINES, SEQ, HERO, hp, INSIDE };
+buildShots();
+
+// SFX events tied to voice words
+window.__info = {
+  duration: CFG.duration,
+  sfx: [
+    { t: WT(0, 2), type: 'wind', dur: 2, gain: 0.08 },           // night wind
+    { t: WT(1, 1), type: 'thud', gain: 0.25 },                    // wall breaks
+    { t: WT(1, 6), type: 'splash', dur: 1, gain: 0.15 },          // water rising
+    { t: WT(2, 3), type: 'drip', dur: 3, gain: 0.05 },            // dripping water
+    { t: WT(4, 3), type: 'clunk', gain: 0.2 },                    // drill starts
+    { t: WT(5, 2), type: 'hum', dur: 4, gain: 0.12 },             // drilling hum
+    { t: WT(5, 7), type: 'whoosh', dur: 0.5, gain: 0.15 },        // borehole down
+    { t: WT(6, 4), type: 'clunk', gain: 0.18 },                   // tight space
+    { t: WT(7, 3), type: 'clank', gain: 0.2 },                    // capsule build
+    { t: WT(7, 7), type: 'slam', gain: 0.22 },                    // hatch close
+    { t: WT(8, 5), type: 'whoosh', dur: 0.3, gain: 0.1 },         // gill descends
+    { t: WT(9, 2), type: 'creak', gain: 0.15 },                   // falling rocks
+    { t: WT(9, 7), type: 'heartbeat', dur: 2, gain: 0.08 },       // calming miners
+    { t: WT(10, 3), type: 'winch', dur: 3, gain: 0.15 },          // winch pulling
+    { t: WT(10, 9), type: 'pop', gain: 0.12 },                    // each miner surfaces
+    { t: WT(11, 4), type: 'bell', gain: 0.18 },                   // gill last out
+    { t: WT(11, 8), type: 'ding', gain: 0.15 },                   // all safe
+  ],
+  music: [
+    { style: 'cinematic', key: 'D', from: 0, to: 38.5, gain: 0.06,
+      prog: [[-12, 0, 3, 7], [-14, -2, 2, 5], [-17, -5, 0, 3], [-16, -4, 1, 4]], // minor, tense
+      motif: [[1.5, 0], [3.2, 2], [5.8, -2], [8.5, 0], [12, 3], [15.5, 5], [19, 7], [22, 10], [26, 12], [29, 10], [33, 7], [36, 0]] },
+  ],
+};
+
+window.__frame = i => { const t = i / CFG.fps; update(t); renderFrame(); drawOverlay(t); };
 window.__ready = true;
+
 if (!RENDER) {
-  let playing = false, tNow = parseFloat(Q.get('t') || '0'), last = performance.now(); const sc = document.getElementById('scrub'), tc = document.getElementById('tc'), pb = document.getElementById('play');
-  pb.onclick = () => { playing = !playing; pb.textContent = playing ? '❚❚' : '▶'; }; sc.oninput = () => { tNow = sc.value / 3000 * CFG.duration; };
-  const loop = now => { const dt = (now - last) / 1000; last = now; if (playing) tNow = (tNow + dt) % CFG.duration; sc.value = tNow / CFG.duration * 3000; tc.textContent = tNow.toFixed(2) + ' s  ' + shotAt(tNow).name; drawFrame(tNow); requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
+  document.getElementById('play').onclick = () => { let last = performance.now(); function loop(now) { const dt = (now - last) / 1000; last = now; const t = Math.min(CFG.duration, parseFloat(document.getElementById('scrub').value) / CFG.fps + dt); document.getElementById('scrub').value = Math.round(t * CFG.fps); drawFrame(t); requestAnimationFrame(loop); } requestAnimationFrame(loop); };
+  document.getElementById('scrub').oninput = e => { const t = parseFloat(e.target.value) / CFG.fps; update(t); renderFrame(); drawOverlay(t); };
+  // initial frame
+  update(0); renderFrame(); drawOverlay(0);
 }
 </script>
 </body>
